@@ -7,11 +7,25 @@
 </p>
 
 <p align="center">
-  <img src="assets/preview.jpg" alt="Real iOS 27 running on GTA VI's 3D in-hand smartphone" width="420" />
+  <img src="assets/preview.jpg" alt="Real iOS 27 Lock Screen running on GTA VI's 3D in-hand smartphone" width="380" />
 </p>
 
 <p align="center">
   Run <strong>real virtual iOS 27</strong> directly on <strong>GTA VI's real 3D in-hand smartphone</strong> — with <strong>zero second desktop windows, zero AirPlay, and zero window-capture hacks</strong>.
+</p>
+
+<table align="center">
+  <tr>
+    <td align="center"><img src="assets/shot-youtube.jpg" width="190" alt="YouTube in Safari on GTA VI 3D Phone" /><br/><sub><b>YouTube in Safari</b></sub></td>
+    <td align="center"><img src="assets/shot-control-center.jpg" width="190" alt="iOS 27 Control Center" /><br/><sub><b>iOS 27 Control Center</b></sub></td>
+    <td align="center"><img src="assets/shot-settings.jpg" width="190" alt="iOS 27 Settings" /><br/><sub><b>iOS 27 Settings</b></sub></td>
+    <td align="center"><img src="assets/shot-crossy-road.jpg" width="190" alt="Crossy Road on GTA VI 3D Phone" /><br/><sub><b>Sideloaded iOS Games</b></sub></td>
+  </tr>
+</table>
+
+<p align="center">
+  <img src="assets/shot-btd6-landscape.jpg" alt="Auto 3D Landscape Mode — Bloons TD 6 on GTA VI 3D Phone" width="620" /><br/>
+  <sub><b>Automatic 3D Landscape Rotation (Bloons TD 6)</b></sub>
 </p>
 
 ---
