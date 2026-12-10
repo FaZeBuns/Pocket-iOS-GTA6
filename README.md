@@ -7,6 +7,16 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/larpcity/larp">
+    <img src="https://img.shields.io/badge/LarpCity%20(larpcity%2Flarp)-181717?style=for-the-badge&logo=github&logoColor=white" alt="LarpCity GitHub" height="36" />
+  </a>
+  &nbsp;
+  <a href="https://github.com/atomsprout/vphone-windows">
+    <img src="https://img.shields.io/badge/vphone--windows%20(atomsprout)-181717?style=for-the-badge&logo=github&logoColor=white" alt="vphone-windows GitHub" height="36" />
+  </a>
+</p>
+
+<p align="center">
   <img src="assets/preview.jpg" alt="Real iOS 27 Lock Screen running on GTA VI's 3D in-hand smartphone" width="380" />
 </p>
 
