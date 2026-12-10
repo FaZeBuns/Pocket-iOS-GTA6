@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="82" viewBox="0 0 480 82">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#34c759"/>
+      <stop offset="100%" stop-color="#1f8b3c"/>
+    </linearGradient>
+    <filter id="s" x="-5%" y="-10%" width="110%" height="130%">
+      <feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#000000" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+  <rect x="6" y="4" width="468" height="68" rx="16" fill="url(#g)" stroke="#5ee37d" stroke-width="2" filter="url(#s)"/>
+  <text x="240" y="45" text-anchor="middle" fill="#ffffff" font-family="Segoe UI, -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif" font-size="22" font-weight="800" letter-spacing="0.8">&#x2B07;  DOWNLOAD POCKET-iOS v1.0.0 (.ZIP)</text>
+</svg>

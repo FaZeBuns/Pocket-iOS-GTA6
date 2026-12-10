@@ -1,16 +1,18 @@
-# Pocket-iOS for GTA VI
+<h1 align="center">Pocket-iOS for GTA VI</h1>
 
 <p align="center">
   <a href="https://github.com/FaZeBuns/Pocket-iOS-GTA6/releases/download/v1.0.0/Pocket-iOS.exe.zip">
-    <img src="https://img.shields.io/badge/DOWNLOAD%20POCKET--iOS%20v1.0.0%20(.ZIP)-2ea44f?style=for-the-badge&logo=windows&logoColor=white" alt="Download Pocket-iOS v1.0.0 (.ZIP)" height="52" />
-  </a>
-  &nbsp;
-  <a href="https://github.com/FaZeBuns/Pocket-iOS-GTA6/releases/tag/v1.0.0">
-    <img src="https://img.shields.io/badge/VIEW%20RELEASES-0969da?style=for-the-badge&logo=apple&logoColor=white" alt="View Releases" height="52" />
+    <img src="assets/download-button.svg" alt="Download Pocket-iOS v1.0.0 (.ZIP)" width="480" />
   </a>
 </p>
 
-Run **real virtual iOS 27** directly on **GTA VI's real 3D in-hand smartphone** — with **zero second desktop windows, zero AirPlay, and zero window-capture hacks**.
+<p align="center">
+  <img src="assets/preview.jpg" alt="Real iOS 27 running on GTA VI's 3D in-hand smartphone" width="420" />
+</p>
+
+<p align="center">
+  Run <strong>real virtual iOS 27</strong> directly on <strong>GTA VI's real 3D in-hand smartphone</strong> — with <strong>zero second desktop windows, zero AirPlay, and zero window-capture hacks</strong>.
+</p>
 
 ---
 
