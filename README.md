@@ -64,8 +64,8 @@ flowchart LR
 4. To add more games anytime, just **drag any `.ipa` file onto `Pocket-iOS.exe`** or **`IPA\Install-IPA.bat`** (see [IPA/README.md](IPA/README.md)).
 
 ### Prerequisites
-1. **GTA VI Xbox Series build** (`game_scarlett_master.exe`)
-2. **Virtual iOS 27 VM** built with [atomsprout/vphone-windows](https://github.com/atomsprout/vphone-windows) (your VM folder containing `Disk.img`, `nvram.bin`, `ecid`, `config.plist`)
+1. **GTA VI Xbox Series build** (`game_scarlett_master.exe`) running via **[LarpCity (`larpcity/larp`)](https://github.com/larpcity/larp)**
+2. **Virtual iOS 27 VM** built with **[`atomsprout/vphone-windows`](https://github.com/atomsprout/vphone-windows)** (your VM folder containing `Disk.img`, `nvram.bin`, `ecid`, `config.plist`)
 3. **Python 3** installed on Windows (for `vphoned.py` and background pre-warming)
 
 ---
@@ -118,7 +118,11 @@ cargo build --release -p larp
 
 ---
 
-## Legal & Credits
+## Credits & Upstream Projects
+- **[atomsprout/vphone-windows](https://github.com/atomsprout/vphone-windows)** — Windows virtual iOS 27 runtime (`qemu-vphone`, `reims-vgpu`, `metal2vulkan`)
+- **[larpcity/larp](https://github.com/larpcity/larp)** — Xbox Series compatibility runtime for GTA VI
+- **[FaZeBuns/Leonida-Buns-Menu](https://github.com/FaZeBuns/Leonida-Buns-Menu)** — Leonida Buns Mod Menu
+
+## Legal
 - **No Apple firmware, no iOS disk images, no GTA VI assets, and no `.ipa` files are included in this repository.** Users supply their own legally obtained files.
-- Built on top of [atomsprout/vphone-windows](https://github.com/atomsprout/vphone-windows) (`reims-vgpu` / `metal2vulkan` / `qemu-vphone`) and **LarpCity**.
-- Original code in this repository is licensed under the **MIT License** (see [LICENSE](LICENSE)).
+- Original code in this repository is licensed under the **MIT License** (see [LICENSE](LICENSE)). Changes in upstream forks keep their respective licenses.
