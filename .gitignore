@@ -1,0 +1,24 @@
+# User-local configuration & saves
+pocket-ios.config.ini
+*.toml
+*.log
+logs/
+data/
+cache/
+
+# Binaries, disk images, firmware, and IPAs (never commit!)
+*.exe
+*.dll
+*.pdb
+*.img
+*.bin
+*.ipsw
+*.ipa
+*.rpf
+*.dmp
+bin/
+vphone-ios27/
+vphone-runtime/
+__pycache__/
+*.pyc
+launcher/target/
