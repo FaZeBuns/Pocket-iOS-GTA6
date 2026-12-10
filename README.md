@@ -26,24 +26,21 @@ flowchart LR
 
 ---
 
-## Quick Start (Drag & Drop)
+## Quick Start (1-Click `Pocket-iOS.exe` — Drag & Drop)
+
+1. Download **`Pocket-iOS-v1.0.0-win64.zip`** from the [Releases](https://github.com/FaZeBuns/Pocket-iOS-GTA6/releases) tab and extract it.
+   - *(Optional)* Download the preloaded games pack from the same Release and place the `.ipa` files into the `ipas/` folder next to `Pocket-iOS.exe` (Subway Surfers, Bloons TD 6, Plants vs. Zombies 2, The Battle Cats, Crossy Road, Temple Run 2, Vampire Survivors).
+2. **Drag your GTA VI folder** (`game_scarlett_master.exe`) and **your virtual iOS 27 VM folder** (`Disk.img`) onto **`Pocket-iOS.exe`** — or just double-click **`Pocket-iOS.exe`** and pick them once in the Windows folder picker!
+3. On first launch, **`Pocket-iOS.exe` automatically**:
+   - Preloads every `.ipa` in `ipas/` onto your persistent `Disk.img` (automatically applying the Battle Cats `SIGBUS` fix and PvZ2 `99.9.9` update-popup bypass!).
+   - Pre-boots headless iOS 27 (`REIMS_VGPU_SHM=1`, zero desktop windows), syncs the clock, enables AssistiveTouch, and unlocks to the iOS Home Screen while GTA VI loads.
+   - Launches GTA VI and cleanly shuts down & flushes `Disk.img` when you exit!
+4. To add more games anytime, just **drag any `.ipa` file onto `Pocket-iOS.exe`** (or `Install-IPA.bat`).
 
 ### Prerequisites
-1. **GTA VI Xbox Series build** (`game_scarlett_master.exe`) + **LarpCity** (`larp.exe` built with `src/`).
-2. **Virtual iOS 27 VM** built with [atomsprout/vphone-windows](https://github.com/atomsprout/vphone-windows) (your VM folder containing `Disk.img`, `nvram.bin`, `ecid`, `config.plist`) + `qemu-system-aarch64.exe` built with `patches/reims-vgpu-shm.patch`.
-3. **Python 3** installed on Windows (for `vphoned.py` and `prewarm_pocket_ios.py`).
-
-### First-Time Setup
-1. **Drag and drop** your folders onto **`Play-Pocket-iOS.bat`** (or simply double-click `Play-Pocket-iOS.bat` and drag each folder into the prompt):
-   - Your GTA VI folder (`game_scarlett_master.exe`)
-   - Your `vphone-windows` `app` folder (`vphone.ps1`)
-   - Your iOS 27 VM folder (`Disk.img`)
-   - Your Pocket-iOS Larp `bin` folder (`larp.exe`)
-2. Paths are saved automatically to `pocket-ios.config.ini` (gitignored).
-3. Double-click **`Play-Pocket-iOS.bat`** anytime to play!
-
-### Installing iOS Apps / Games (`.ipa`)
-Drag any decrypted Metal/UIKit `.ipa` file onto **`Install-IPA.bat`** (or directly onto **`Play-Pocket-iOS.bat`**). It automatically fixes `LC_CODE_SIGNATURE` trailing-padding mismatches on a temporary copy if needed and installs the app permanently onto your virtual iPhone's `Disk.img`.
+1. **GTA VI Xbox Series build** (`game_scarlett_master.exe`)
+2. **Virtual iOS 27 VM** built with [atomsprout/vphone-windows](https://github.com/atomsprout/vphone-windows) (your VM folder containing `Disk.img`, `nvram.bin`, `ecid`, `config.plist`)
+3. **Python 3** installed on Windows (for `vphoned.py` and background pre-warming)
 
 ---
 

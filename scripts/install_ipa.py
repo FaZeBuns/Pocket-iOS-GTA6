@@ -1,12 +1,14 @@
-"""Drag-and-drop IPA installer for Pocket-iOS (headless iOS 27 VM).
+"""Drag-and-drop & first-run preloader IPA installer for Pocket-iOS (headless iOS 27 VM).
 
-- Automatically boots headless iOS 27 if it is not already running, installs all
-  dropped .ipa files, and gracefully shuts down to flush Disk.img (if it started
-  the VM itself).
-- Automatically fixes LC_CODE_SIGNATURE trailing-padding mismatches on a temp
-  copy without touching the original .ipa file.
+- Automatically boots headless iOS 27 if not running, installs all IPAs, and
+  gracefully shuts down to flush Disk.img (unless --keep-running is passed).
+- Automatically fixes LC_CODE_SIGNATURE trailing-padding mismatches on a temp copy.
+- Automatically applies the verified iOS 27 compatibility fixes:
+    * BattleCats_Hacked_By_Buns.ipa: patches _ts_bg_thr SIGBUS crash in RecaptchaInterop
+    * PvZ2_Hacked_By_Buns.ipa: bumps CFBundleShortVersionString to 99.9.9 to bypass forced update popup
 """
 import argparse
+import json
 import os
 import struct
 import subprocess
@@ -65,7 +67,16 @@ def fix_macho_bytes(data: bytes) -> tuple[bytes, int]:
     return data, 0
 
 
-def align_ipa(src_path: str, dst_path: str) -> int:
+def patch_bc_recap(data: bytes) -> bytes:
+    if len(data) > 0x9E3C and struct.unpack_from("<I", data, 0x9E34)[0] == 0xD10303FF:
+        buf = bytearray(data)
+        # Patch _ts_bg_thr -> mov x0, #0; ret (fixes iOS 27 SIGBUS while keeping Buns menu)
+        struct.pack_into("<II", buf, 0x9E34, 0xD2800000, 0xD65F03C0)
+        return bytes(buf)
+    return data
+
+
+def prepare_ipa(src_path: str, dst_path: str, patch_bc: bool = False) -> int:
     total_fixed = 0
     with zipfile.ZipFile(src_path, "r") as zin, zipfile.ZipFile(
         dst_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=1
@@ -73,6 +84,9 @@ def align_ipa(src_path: str, dst_path: str) -> int:
         for info in zin.infolist():
             data = zin.read(info.filename)
             if not info.is_dir() and len(data) >= 32:
+                if patch_bc and info.filename.endswith("RecaptchaInterop.framework/RecaptchaInterop"):
+                    data = patch_bc_recap(data)
+                    total_fixed += 1
                 new_data, n = fix_macho_bytes(data)
                 if n:
                     total_fixed += n
@@ -85,16 +99,23 @@ def align_ipa(src_path: str, dst_path: str) -> int:
 
 
 def vphoned_ok(vphoned: str) -> bool:
-    return subprocess.run(
-        [sys.executable, vphoned, "health"],
+    return subprocess.run([sys.executable, vphoned, "health"], capture_output=True).returncode == 0
+
+
+def vphoned_rpc(vphoned: str, method: str, params: dict) -> str:
+    r = subprocess.run(
+        [sys.executable, vphoned, "rpc", method, json.dumps(params)],
         capture_output=True,
-    ).returncode == 0
+        text=True,
+    )
+    return r.stdout + r.stderr
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--vphone-app", required=True)
     ap.add_argument("--vm", required=True)
+    ap.add_argument("--keep-running", action="store_true")
     ap.add_argument("ipas", nargs="+")
     args = ap.parse_args()
 
@@ -104,7 +125,7 @@ def main():
 
     started_vm = False
     if not vphoned_ok(vphoned):
-        print("Booting headless iOS 27 VM to install IPA(s)...")
+        print("Booting headless iOS 27 VM to install IPA(s)...", flush=True)
         env = os.environ.copy()
         env["REIMS_VGPU_SHM"] = "1"
         subprocess.Popen(
@@ -126,27 +147,52 @@ def main():
             if not os.path.isfile(ipa):
                 print(f"Skipping missing file: {ipa}")
                 continue
-            print(f"\nInstalling {os.path.basename(ipa)}...")
-            r = subprocess.run([sys.executable, vphoned, "install", ipa], capture_output=True, text=True)
+            base = os.path.basename(ipa)
+            is_bc = "battlecats" in base.lower()
+            is_pvz = "pvz2" in base.lower()
+            print(f"\nInstalling {base}...", flush=True)
+
+            target = ipa
+            tmp = None
+            if is_bc:
+                tmp = os.path.join(tempfile.gettempdir(), "pocket_ios_patched_" + base)
+                prepare_ipa(ipa, tmp, patch_bc=True)
+                target = tmp
+
+            r = subprocess.run([sys.executable, vphoned, "install", target], capture_output=True, text=True)
             out = (r.stdout + "\n" + r.stderr).strip()
-            if r.returncode == 0:
-                print(f"OK: {out}")
-                continue
-            if "existing signature does not end the slice" in out or "malformed Mach-O" in out:
-                tmp = os.path.join(tempfile.gettempdir(), "pocket_ios_aligned_" + os.path.basename(ipa))
-                n = align_ipa(ipa, tmp)
-                print(f"Aligned {n} Mach-O slices -> reinstalling...")
-                r2 = subprocess.run([sys.executable, vphoned, "install", tmp], capture_output=True, text=True)
+            if r.returncode != 0 and ("existing signature does not end the slice" in out or "malformed Mach-O" in out):
+                tmp = os.path.join(tempfile.gettempdir(), "pocket_ios_aligned_" + base)
+                n = prepare_ipa(ipa, tmp, patch_bc=is_bc)
+                print(f"Aligned {n} Mach-O slices -> reinstalling...", flush=True)
+                r = subprocess.run([sys.executable, vphoned, "install", tmp], capture_output=True, text=True)
+                out = (r.stdout + "\n" + r.stderr).strip()
+            if tmp:
                 try:
                     os.remove(tmp)
                 except OSError:
                     pass
-                print((r2.stdout + "\n" + r2.stderr).strip())
+
+            if r.returncode == 0:
+                print(f"OK: {base}", flush=True)
+                if is_pvz:
+                    try:
+                        info = json.loads(vphoned_rpc(vphoned, "apps.info", {"bundle_id": "com.buns.pvz2.hacked"}))
+                        bp = info.get("bundle_path", "")
+                        if bp:
+                            vphoned_rpc(vphoned, "files.plist_set", {
+                                "path": bp + "/Info.plist",
+                                "key": "CFBundleShortVersionString",
+                                "value": "99.9.9",
+                            })
+                            print("  Applied PvZ2 offline update-popup bypass (99.9.9)", flush=True)
+                    except Exception:
+                        pass
             else:
-                print(f"FAILED: {out}")
+                print(f"FAILED ({base}): {out}", flush=True)
     finally:
-        if started_vm:
-            print("\nFlushing Disk.img and shutting down headless iOS 27...")
+        if started_vm and not args.keep_running:
+            print("\nFlushing Disk.img and shutting down headless iOS 27...", flush=True)
             subprocess.run([vphone_cmd, "-VM", args.vm, "-Stop"])
 
 

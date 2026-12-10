@@ -21,3 +21,4 @@ vphone-ios27/
 vphone-runtime/
 __pycache__/
 *.pyc
+launcher/target/
