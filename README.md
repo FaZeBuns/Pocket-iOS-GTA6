@@ -1,12 +1,12 @@
 # Pocket-iOS for GTA VI
 
 <p align="center">
-  <a href="https://github.com/FaZeBuns/Pocket-iOS-GTA6/releases/download/v1.0.0/Pocket-iOS-v1.0.0-win64.zip">
+  <a href="https://github.com/FaZeBuns/Pocket-iOS-GTA6/releases/download/v1.0.0/Pocket-iOS.exe.zip">
     <img src="https://img.shields.io/badge/DOWNLOAD%20POCKET--iOS%20v1.0.0%20(.ZIP)-2ea44f?style=for-the-badge&logo=windows&logoColor=white" alt="Download Pocket-iOS v1.0.0 (.ZIP)" height="52" />
   </a>
   &nbsp;
   <a href="https://github.com/FaZeBuns/Pocket-iOS-GTA6/releases/tag/v1.0.0">
-    <img src="https://img.shields.io/badge/PRELOADED%20GAMES%20%26%20RELEASES-0969da?style=for-the-badge&logo=apple&logoColor=white" alt="Preloaded Games & Releases" height="52" />
+    <img src="https://img.shields.io/badge/VIEW%20RELEASES-0969da?style=for-the-badge&logo=apple&logoColor=white" alt="View Releases" height="52" />
   </a>
 </p>
 
@@ -38,8 +38,8 @@ flowchart LR
 
 ## Quick Start (1-Click `Pocket-iOS.exe` — Drag & Drop)
 
-1. Download **`Pocket-iOS-v1.0.0-win64.zip`** from the [Releases](https://github.com/FaZeBuns/Pocket-iOS-GTA6/releases) tab and extract it.
-   - *(Optional)* Download the preloaded games pack from the same Release and place the `.ipa` files into the **`IPA/`** folder next to `Pocket-iOS.exe` (Subway Surfers, Bloons TD 6, Plants vs. Zombies 2, The Battle Cats, Null's Clash, Crossy Road, Temple Run 2, Vampire Survivors).
+1. Download **`Pocket-iOS.exe.zip`** using the green button above (or from the [Releases](https://github.com/FaZeBuns/Pocket-iOS-GTA6/releases) tab) and extract it.
+   - *(Optional)* Drop any decrypted `.ipa` apps or games into the **`IPA/`** folder next to `Pocket-iOS.exe` to auto-preload them on first launch.
 2. **Drag your GTA VI folder** (`game_scarlett_master.exe`) and **your virtual iOS 27 VM folder** (`Disk.img`) onto **`Pocket-iOS.exe`** — or just double-click **`Pocket-iOS.exe`** and pick them once in the Windows folder picker!
 3. On first launch, **`Pocket-iOS.exe` automatically**:
    - Preloads every `.ipa` in **`IPA/`** onto your persistent `Disk.img` (automatically applying the Battle Cats `SIGBUS` fix and PvZ2 `99.9.9` update-popup bypass!).
