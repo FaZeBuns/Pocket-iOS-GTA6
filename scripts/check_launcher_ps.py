@@ -28,6 +28,10 @@ SAMPLES = {
     "__EXE__": r"C:\Pocket-iOS\Pocket-iOS.exe",
     "__IPA_COUNT__": "0",
     "__DROPPED__": "0",
+    "__QUEUE__": r"C:\sample\AppData\Local\Temp\pocket_ios_queue.txt",
+    "__QUEUE_COUNT__": "0",
+    "__VPHONE_APP__": r"C:\Pocket-iOS\vphone-runtime\app",
+    "__PY__": "python",
 }
 
 

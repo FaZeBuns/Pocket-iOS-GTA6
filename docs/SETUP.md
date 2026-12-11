@@ -63,7 +63,9 @@ Three ways, all work:
 - **Drag** them onto the launcher window, then press **`PLAY POCKET-iOS`**.
 - Press **`+ IPA`** on step 3 and pick the files.
 
-Every new `.ipa` in the `IPA\` folder also installs once on the next launch.
+Click **step 3** to install every waiting app. You get a progress bar with the app name, a counter like `8/22`, and a **Skip rest** button.
+
+PLAY also asks before it installs waiting apps, so it never looks frozen.
 
 The launcher boots iOS in the background, installs the app, and shuts iOS down so the change is saved to `Disk.img`.
 
@@ -111,6 +113,7 @@ The launcher boots iOS in the background, installs the app, and shuts iOS down s
 | Step 2 says runtime missing | Press **Runtime**, or re-extract `Pocket-iOS.exe.zip` into the same folder |
 | Step 2 says MISSING with no VM | Do step 4, or click step 2 to browse for `Disk.img` |
 | Step 4 says MISSING | Install Python 3, tick **Add python.exe to PATH**, then start the launcher again |
+| PLAY does nothing | Wait for the install panel, or press **Skip rest**. The log is `pocket-ios.log` next to the exe. |
 | App Store or Apple ID does not work | It cannot work on a virtual iPhone. Use decrypted `.ipa` files |
 | App installs but will not open | The app needs the App Store or hardware security. Try another app |
 | No iOS picture on the phone | Start the game through the launcher, not through `larp.exe` alone |

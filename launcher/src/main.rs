@@ -14,7 +14,7 @@ use std::thread;
 use std::time::Duration;
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-const VERSION: &str = "1.1.03";
+const VERSION: &str = "1.1.04";
 const RELEASES_PAGE: &str = "https://github.com/FaZeBuns/Pocket-iOS-GTA6/releases/latest";
 const RELEASE_API: &str = "https://api.github.com/repos/FaZeBuns/Pocket-iOS-GTA6/releases/latest";
 const LAUNCHER_ASSET: &str = "https://github.com/FaZeBuns/Pocket-iOS-GTA6/releases/latest/download/Pocket-iOS-Launcher.exe";
@@ -245,6 +245,16 @@ fn python_cmd() -> Option<&'static str> {
     None
 }
 
+fn write_queue(queue: &[(PathBuf, String)]) -> PathBuf {
+    let path = env::temp_dir().join("pocket_ios_queue.txt");
+    let body: String = queue
+        .iter()
+        .map(|(p, _)| format!("{}\r\n", p.display()))
+        .collect();
+    let _ = fs::write(&path, body);
+    path
+}
+
 fn python_version() -> Option<String> {
     let out = Command::new(python_cmd()?)
         .arg("--version")
@@ -359,6 +369,22 @@ fn latest_tag_cached() -> Option<String> {
         Some(first["AVAILABLE ".len()..].trim().to_owned())
     } else {
         None
+    }
+}
+
+/// Small text log next to the exe, so a silent failure leaves a trace.
+fn log_line(root: &Path, message: &str) {
+    use std::io::Write;
+    let path = root.join("pocket-ios.log");
+    if fs::metadata(&path).map(|m| m.len() > 512_000).unwrap_or(false) {
+        let _ = fs::remove_file(&path);
+    }
+    if let Ok(mut file) = fs::OpenOptions::new().create(true).append(true).open(&path) {
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        let _ = writeln!(file, "{stamp} {message}");
     }
 }
 
@@ -576,22 +602,6 @@ fn pending_ipas(root: &Path, vm: &str) -> (Vec<(PathBuf, String)>, Vec<String>) 
     (pending, skipped)
 }
 
-fn mark_ipas_installed(vm: &str, keys: &[String]) {
-    let log = Path::new(vm).join(".pocket_ios_installed_ipas.txt");
-    let mut all: std::collections::HashSet<String> = fs::read_to_string(&log)
-        .unwrap_or_default()
-        .lines()
-        .map(|l| l.trim().to_owned())
-        .filter(|l| !l.is_empty())
-        .collect();
-    for k in keys {
-        all.insert(k.clone());
-    }
-    let mut list: Vec<String> = all.into_iter().collect();
-    list.sort();
-    let _ = fs::write(&log, list.join("\n") + "\n");
-}
-
 fn self_update(root: &Path) {
     let new_exe = root.join("Pocket-iOS.new.exe");
     let _ = fs::remove_file(&new_exe);
@@ -691,6 +701,12 @@ fn show_launcher_gui(
 
     let banner = ensure_banner();
     let exe = env::current_exe().unwrap_or_default();
+    let queue = if is_vm_dir(Path::new(&vm)) {
+        pending_ipas(root, &vm).0
+    } else {
+        Vec::new()
+    };
+    let queue_file = write_queue(&queue);
     let ps = PS_TEMPLATE
         .replace("__VER__", VERSION)
         .replace("__GAME__", &esc(&game))
@@ -698,6 +714,10 @@ fn show_launcher_gui(
         .replace("__ROOT__", &esc(&root.to_string_lossy()))
         .replace("__STATE__", &esc(&update_state_path().to_string_lossy()))
         .replace("__PYOK__", if python_cmd().is_some() { "TRUE" } else { "FALSE" })
+        .replace("__QUEUE__", &esc(&queue_file.to_string_lossy()))
+        .replace("__QUEUE_COUNT__", &queue.len().to_string())
+        .replace("__VPHONE_APP__", &esc(cfg.get("VPHONE_APP").map(String::as_str).unwrap_or("")))
+        .replace("__PY__", python_cmd().unwrap_or("python"))
         .replace("__PYVER__", &python_version().unwrap_or_else(|| "3".to_owned()))
         .replace("__BANNER__", &esc(&banner.to_string_lossy()))
         .replace("__EXE__", &esc(&exe.to_string_lossy()))
@@ -798,6 +818,7 @@ fn main() {
                 .filter(|e| e.path().extension().map(|x| x.eq_ignore_ascii_case("ipa")).unwrap_or(false))
                 .count();
             let action = show_launcher_gui(&mut cfg, &root, ipa_count, dropped_ipas.len());
+            log_line(&root, &format!("window action: {action}"));
             save_config(&cfg_path, &cfg);
             let mut more = take_dropped(&mut cfg);
             dropped_ipas.append(&mut more);
@@ -893,16 +914,9 @@ fn main() {
         return;
     };
 
-    // Auto-install any NEW .ipa files dropped into IPA/ on every launch.
+    // The window installs waiting apps itself, with a progress bar. This only reports skips.
     if is_vm_dir(Path::new(&vphone_vm)) {
-        let (pending, skipped) = pending_ipas(&root, &vphone_vm);
-        if !pending.is_empty() {
-            let list: Vec<PathBuf> = pending.iter().map(|(p, _)| p.clone()).collect();
-            if install_ipas(&root, &vphone_app, &vphone_vm, &list, true, true) {
-                let keys: Vec<String> = pending.iter().map(|(_, k)| k.clone()).collect();
-                mark_ipas_installed(&vphone_vm, &keys);
-            }
-        }
+        let (_, skipped) = pending_ipas(&root, &vphone_vm);
         if !skipped.is_empty() {
             message_box(
                 "Some apps are not supported",
@@ -916,6 +930,7 @@ fn main() {
 
     // Pre-boot & auto-unlock headless iOS 27 in parallel while GTA VI loads!
     start_headless_ios(&vphone_app, &vphone_vm);
+    log_line(&root, &format!("play: ios started vm={vphone_vm}"));
     let prewarm_py = root.join("scripts").join("prewarm_pocket_ios.py");
     if prewarm_py.is_file() {
         let vphoned = Path::new(&vphone_app).join("vphoned.py");
@@ -938,6 +953,8 @@ fn main() {
     // Launch GTA VI on Larp (auto-retry the intermittent frame-0 assertion).
     let larp_exe = Path::new(&larp_dir).join("larp.exe");
     let game_exe = Path::new(&game_dir).join("game_scarlett_master.exe");
+    log_line(&root, &format!("play: {} run {}", larp_exe.display(), game_exe.display()));
+    let started = std::time::Instant::now();
     for attempt in 1..=3 {
         let status = Command::new(&larp_exe)
             .args([
@@ -962,12 +979,39 @@ fn main() {
             .env("POCKET_IOS_VPHONE_VM", &vphone_vm)
             .creation_flags(CREATE_NO_WINDOW)
             .status();
-        let exit_code = status.ok().and_then(|s| s.code()).unwrap_or(1);
-        if exit_code == -2147483645 && attempt < 3 {
-            thread::sleep(Duration::from_secs(2));
-            continue;
+        match status {
+            Ok(s) => {
+                let exit_code = s.code().unwrap_or(-1);
+                log_line(&root, &format!("larp exit {exit_code} after {}s", started.elapsed().as_secs()));
+                if exit_code == -2147483645 && attempt < 3 {
+                    thread::sleep(Duration::from_secs(2));
+                    continue;
+                }
+                if exit_code != 0 && started.elapsed().as_secs() < 90 {
+                    message_box(
+                        "GTA VI closed early",
+                        &format!(
+                            "larp.exe stopped with exit code {exit_code}.\n\nDetails: {}",
+                            root.join("pocket-ios.log").display()
+                        ),
+                    );
+                }
+                break;
+            }
+            Err(err) => {
+                log_line(&root, &format!("larp did not start: {err}"));
+                message_box(
+                    "Could not start GTA VI",
+                    &format!(
+                        "Windows could not start:\n{}\n\n{}\n\nDetails: {}",
+                        larp_exe.display(),
+                        err,
+                        root.join("pocket-ios.log").display()
+                    ),
+                );
+                break;
+            }
         }
-        break;
     }
 
     // Cleanly shut down headless iOS 27 so APFS flushes all saves to Disk.img

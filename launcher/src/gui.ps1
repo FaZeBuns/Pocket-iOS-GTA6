@@ -275,6 +275,8 @@ $f.Controls.Add($tbVm)
 
 $script:droppedIpas = @()
 $script:droppedCount = __DROPPED__
+$script:queueCount = __QUEUE_COUNT__
+$script:skipInstall = $false
 $script:pyOk = ('__PYOK__' -eq 'TRUE')
 $script:pyVer = '__PYVER__'
 
@@ -346,6 +348,58 @@ $tip.Location = New-Object System.Drawing.Point(18, 594)
 $tip.Size = New-Object System.Drawing.Size(434, 32)
 $f.Controls.Add($tip)
 
+# ---------- install progress panel ----------
+$prog = New-Object System.Windows.Forms.Panel
+$prog.Location = New-Object System.Drawing.Point(16, 232)
+$prog.Size = New-Object System.Drawing.Size(438, 206)
+$prog.BackColor = [System.Drawing.Color]::FromArgb(14, 18, 28)
+$prog.BorderStyle = 'FixedSingle'
+$prog.Visible = $false
+$f.Controls.Add($prog)
+
+$progTitle = New-Object System.Windows.Forms.Label
+$progTitle.Text = 'INSTALLING APPS'
+$progTitle.Font = New-Object System.Drawing.Font('Segoe UI', 10, [System.Drawing.FontStyle]::Bold)
+$progTitle.ForeColor = $cyan
+$progTitle.Location = New-Object System.Drawing.Point(14, 10)
+$progTitle.AutoSize = $true
+$prog.Controls.Add($progTitle)
+
+$bar = New-Object System.Windows.Forms.ProgressBar
+$bar.Location = New-Object System.Drawing.Point(14, 36)
+$bar.Size = New-Object System.Drawing.Size(408, 18)
+$bar.Minimum = 0
+$bar.Maximum = 1
+$prog.Controls.Add($bar)
+
+$progDetail = New-Object System.Windows.Forms.Label
+$progDetail.Text = 'Waiting to start...'
+$progDetail.Font = New-Object System.Drawing.Font('Segoe UI', 8)
+$progDetail.ForeColor = [System.Drawing.Color]::FromArgb(200, 214, 236)
+$progDetail.Location = New-Object System.Drawing.Point(14, 60)
+$progDetail.Size = New-Object System.Drawing.Size(408, 48)
+$prog.Controls.Add($progDetail)
+
+$skipBtn = New-Object System.Windows.Forms.Button
+$skipBtn.Text = 'Skip rest'
+$skipBtn.Font = New-Object System.Drawing.Font('Segoe UI', 8.5, [System.Drawing.FontStyle]::Bold)
+$skipBtn.Location = New-Object System.Drawing.Point(14, 116)
+$skipBtn.Size = New-Object System.Drawing.Size(120, 30)
+$skipBtn.FlatStyle = 'Flat'
+$skipBtn.FlatAppearance.BorderColor = $line
+$skipBtn.BackColor = [System.Drawing.Color]::FromArgb(24, 30, 46)
+$skipBtn.ForeColor = $white
+$prog.Controls.Add($skipBtn)
+$skipBtn.Add_Click({ $script:skipInstall = $true })
+
+$progNote = New-Object System.Windows.Forms.Label
+$progNote.Text = 'Leave this window open. Apps install onto your phone and stay there.'
+$progNote.Font = New-Object System.Drawing.Font('Segoe UI', 8)
+$progNote.ForeColor = $dim
+$progNote.Location = New-Object System.Drawing.Point(14, 156)
+$progNote.Size = New-Object System.Drawing.Size(408, 30)
+$prog.Controls.Add($progNote)
+
 # ---------- state ----------
 $script:action = 'CANCEL'
 
@@ -385,6 +439,7 @@ function RefreshStatus() {
     SetRow $stepVm $vOk $vmText
 
     $appText = "$apps app(s) in IPA\ folder"
+    if ($script:queueCount -gt 0) { $appText = $appText + '   -   ' + $script:queueCount + ' waiting, click here to install' }
     if ($script:droppedIpas.Count -gt 0) { $appText = $appText + '  +  ' + $script:droppedIpas.Count + ' dropped' }
     if ($apps -gt 0 -or $script:droppedIpas.Count -gt 0) {
         SetRow $stepApp $true $appText
@@ -427,6 +482,81 @@ $clockTimer.Start()
 # ---------- actions ----------
 function Select-Folder($title, $start) {
     return [PocketFolderPicker]::Show($title, $start)
+}
+
+# Install every waiting .ipa with a visible progress bar in this window.
+function Install-Queue {
+    $apps = @()
+    if (HasPath '__QUEUE__') {
+        $apps += @(Get-Content -LiteralPath '__QUEUE__' | Where-Object { $_ -and (Test-Path -LiteralPath $_) })
+    }
+    foreach ($d in $script:droppedIpas) { if ($apps -notcontains $d) { $apps += $d } }
+    if ($apps.Count -eq 0) {
+        Start-Process explorer.exe (Join-Path '__ROOT__' 'IPA')
+        return
+    }
+    if (-not (HasFile '__ROOT__' 'scripts\install_ipa.py')) {
+        [System.Windows.Forms.MessageBox]::Show('The install script is missing. Press Runtime to restore the files.', 'Pocket-iOS')
+        return
+    }
+
+    $py = '__PY__'
+    if (-not $py) { $py = 'python' }
+    $installScript = Join-Path '__ROOT__' 'scripts\install_ipa.py'
+    $helper = Join-Path $env:TEMP 'pocket_ios_install_one.cmd'
+    $cmd = '"' + $py + '" "' + $installScript + '" --vphone-app "' + '__VPHONE_APP__' + '" --vm "' + '__VPHONE_VM__' + '" --keep-running "%~1"'
+    Set-Content -LiteralPath $helper -Value @('@echo off', $cmd) -Encoding ASCII
+
+    $marker = Join-Path '__VPHONE_VM__' '.pocket_ios_installed_ipas.txt'
+    $logPath = Join-Path '__ROOT__' 'pocket-ios.log'
+
+    $btnPlay.Enabled = $false
+    $prog.Visible = $true
+    $prog.BringToFront()
+    $bar.Maximum = $apps.Count
+    $bar.Value = 0
+    $script:skipInstall = $false
+    $done = 0
+    [System.Windows.Forms.Application]::DoEvents()
+
+    for ($i = 0; $i -lt $apps.Count; $i++) {
+        if ($script:skipInstall) { break }
+        $file = $apps[$i]
+        $name = Split-Path -Leaf $file
+        $progTitle.Text = "INSTALLING APPS   $($i + 1)/$($apps.Count)"
+        $progDetail.Text = $name
+        [System.Windows.Forms.Application]::DoEvents()
+        try {
+            $p = Start-Process -FilePath $helper -ArgumentList ('"' + $file + '"') -WindowStyle Hidden -PassThru
+            while (-not $p.HasExited) {
+                [System.Windows.Forms.Application]::DoEvents()
+                Start-Sleep -Milliseconds 150
+                $p.Refresh()
+            }
+            if ($p.ExitCode -eq 0) {
+                $done++
+                try {
+                    Add-Content -LiteralPath $marker -Value ($name.ToLower() + '|' + (Get-Item -LiteralPath $file).Length)
+                } catch {}
+            } else {
+                Add-Content -LiteralPath $logPath -Value ((Get-Date -Format s) + " install failed ($($p.ExitCode)): $name")
+            }
+        } catch {
+            Add-Content -LiteralPath $logPath -Value ((Get-Date -Format s) + " install error: $name")
+        }
+        $bar.Value = $i + 1
+        $script:queueCount = [Math]::Max(0, $script:queueCount - 1)
+        [System.Windows.Forms.Application]::DoEvents()
+    }
+
+    $script:droppedIpas = @()
+    $progTitle.Text = "INSTALLED $done APP(S)"
+    $progDetail.Text = 'The bar stops here when the list is done. Press PLAY when you are ready.'
+    [System.Windows.Forms.Application]::DoEvents()
+    Start-Sleep -Milliseconds 900
+    $prog.Visible = $false
+    $btnPlay.Enabled = $true
+    RefreshStatus
 }
 
 # Look in the picked folder, then two folders deep, for one file.
@@ -487,7 +617,7 @@ $stepVm.Btn.Add_Click({
     elseif ($ans -eq 'No') { BrowseVm }
 })
 foreach ($c in @($stepApp.Panel, $stepApp.Title, $stepApp.Value, $stepApp.Status)) {
-    $c.Add_Click({ $script:action = 'OPEN_IPA'; $f.Close() }.GetNewClosure())
+    $c.Add_Click({ Install-Queue }.GetNewClosure())
 }
 $bApp.Add_Click({ $script:action = 'INSTALL_IPA'; $f.Close() })
 $stepPy.Panel.Add_Click({ Start-Process 'https://www.python.org/downloads/windows/' })
@@ -520,6 +650,19 @@ $btnPlay.Add_Click({
             BrowseVm
             if (-not (HasFile $tbVm.Text 'Disk.img')) { return }
         } else { return }
+    }
+    $waiting = $script:queueCount + $script:droppedIpas.Count
+    if ($waiting -gt 0) {
+        $ans = [System.Windows.Forms.MessageBox]::Show(
+            "$waiting app(s) are waiting to install." + [Environment]::NewLine + [Environment]::NewLine +
+            'Yes = install them now, with a progress bar (this can take minutes)' + [Environment]::NewLine +
+            'No  = play now, install later from step 3',
+            'Pocket-iOS',
+            [System.Windows.Forms.MessageBoxButtons]::YesNoCancel,
+            [System.Windows.Forms.MessageBoxIcon]::Question
+        )
+        if ($ans -eq 'Cancel') { return }
+        if ($ans -eq 'Yes') { Install-Queue }
     }
     $script:action = 'PLAY'
     $f.Close()
@@ -591,6 +734,7 @@ $timer.Add_Tick({
 $timer.Start()
 
 EnableDrop $f
+$prog.BringToFront()
 
 [void]$f.ShowDialog()
 Write-Output ('ACTION=' + $script:action)

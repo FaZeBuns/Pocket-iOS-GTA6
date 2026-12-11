@@ -6,7 +6,7 @@
 
 <p align="center">
   <a href="https://github.com/FaZeBuns/Pocket-iOS-GTA6/releases/latest/download/Pocket-iOS.exe.zip">
-    <img src="assets/download-button.svg" alt="Download Pocket-iOS v1.1.03 (.ZIP)" width="480" />
+    <img src="assets/download-button.svg" alt="Download Pocket-iOS v1.1.04 (.ZIP)" width="480" />
   </a>
 </p>
 
@@ -54,9 +54,13 @@
 
 ---
 
-## What's new in v1.1.03
+## What's new in v1.1.04
 
-**Setup fixes on top of the new look.**
+**You can now see the app installs.**
+
+- **Install progress bar.** Press PLAY with waiting apps, or click step 3, and the window shows an install panel: a bar, `INSTALLING APPS 8/22`, the file name, and a **Skip rest** button.
+- **No silent wait.** PLAY asks first: install now, or play and install later. Before this, the launcher installed every queued `.ipa` with no window, so it looked frozen.
+- **`pocket-ios.log`** is written next to the exe. A game that closes early now shows a message with the exit code.
 
 - **Finds your phone for you.** The launcher now reads vphone's own phone list (`%APPDATA%\vphone-windows\vm-folder.txt`), the folder of the phone that is open right now, and nearby folders. No more `MISSING` while iOS is on your screen.
 - **Real Explorer folder picker.** Step 1 and step 2 open the Windows Explorer picker with a search box. It shows folders only. When you press **Select this folder**, the launcher scans that folder and two levels below it for `game_scarlett_master.exe` or `Disk.img`.
@@ -107,7 +111,7 @@ One portrait window, four steps, no console.
 |---|---|---|
 | **1 GTA VI game folder** | `game_scarlett_master.exe` | Click the step, or drop the folder on the window. Auto-detected on common drives. |
 | **2 Virtual iPhone (Disk.img)** | Your iOS 27 VM | Click the step, drop the folder, or press PLAY and say Yes to the VM maker |
-| **3 Apps (.ipa)** | Files in `IPA\` | **+ IPA** picks files, or drop `.ipa` files on the window |
+| **3 Apps (.ipa)** | Files in `IPA\` | **+ IPA** picks files, or drop `.ipa` files on the window. Click the step to install the waiting ones with a progress bar. |
 | **4 Python 3** | `python --version` | Opens python.org if it is missing |
 
 Below the steps: **Setup Guide**, **IPA Folder**, **Runtime**, **Updates**, **Releases**, an update card, and the blue **PLAY POCKET-iOS** button.
@@ -191,7 +195,7 @@ The phone OS also carries a small native arcade. It is part of the runtime, not 
 ## Updates
 
 - The launcher checks GitHub on every start. A newer tag shows **UPDATE POCKET-iOS NOW**.
-- That button replaces only `Pocket-iOS.exe` (about 580 KB). It is fast and safe.
+- That button replaces only `Pocket-iOS.exe` (about 600 KB). It is fast and safe.
 - **Runtime Files** fetches the full bundle (`Pocket-iOS.exe.zip`, about 259 MB) and unpacks it over this folder.
 - Nothing downloads game files, Apple firmware, `Disk.img`, or `.ipa` files.
 
@@ -256,7 +260,8 @@ cargo test --release --manifest-path launcher/Cargo.toml
 
 | Symptom | Fix |
 |---|---|
-| Step 2 says MISSING but the iPhone is open | Update to v1.1.03: it reads the phone folder from vphone itself. Then press **Updates**. |
+| PLAY looks like it does nothing | You have a queue of `.ipa` files. Update to v1.1.04 and an install bar shows the work. |
+| Step 2 says MISSING but the iPhone is open | Update to v1.1.03 or later: it reads the phone folder from vphone itself. |
 | `RUNTIME FILES MISSING` pill | Press **Runtime**, or extract `Pocket-iOS.exe.zip` into the same folder |
 | `[ MISS ] Virtual iPhone` | Press **Set Up iOS 27 VM**, then browse to the folder with `Disk.img` |
 | `[ MISS ] Python 3` | Install Python 3 and tick **Add python.exe to PATH** |
