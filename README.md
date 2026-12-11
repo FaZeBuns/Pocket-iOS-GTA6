@@ -6,7 +6,7 @@
 
 <p align="center">
   <a href="https://github.com/FaZeBuns/Pocket-iOS-GTA6/releases/latest/download/Pocket-iOS.exe.zip">
-    <img src="assets/download-button.svg" alt="Download Pocket-iOS v1.1.04 (.ZIP)" width="480" />
+    <img src="assets/download-button.svg" alt="Download Pocket-iOS v1.1.05 (.ZIP)" width="480" />
   </a>
 </p>
 
@@ -53,6 +53,15 @@
 </p>
 
 ---
+
+## What's new in v1.1.05
+
+**Your old save is back.**
+
+- **The launcher finds your save.** It looks for `phone_arcade_save.toml` next to the exe, in the old `.bat` folders, on the Desktop, in Downloads and Documents, and in `%LOCALAPPDATA%\Pocket-iOS`. The file with the most progress wins, so high scores, coins and settings continue instead of starting again.
+- **One save for every entry point.** With no save on the PC yet, the launcher and the `.bat` files share `%LOCALAPPDATA%\Pocket-iOS\phone_arcade_save.toml`.
+- **The shared GTA VI story save.** The launcher now gives `larp.exe` a data folder and copies your BunsMod save (`%LOCALAPPDATA%\darner\data\7952987A`) into it on the first run, like the old `.bat` did. GTA VI no longer starts a new story.
+- **The log tells you which save it used.** `pocket-ios.log` has `play: phone save=...` and `play: story data=...`.
 
 ## What's new in v1.1.04
 

@@ -127,7 +127,9 @@ The launcher boots iOS in the background, installs the app, and shuts iOS down s
 
 | Path | What |
 |---|---|
-| `pocket-ios.config.ini` | Your folder paths (made by the launcher) |
+| `pocket-ios.config.ini` | Your folder paths and save path (made by the launcher) |
+| `phone_arcade_save.toml` | Your phone game save: high scores, coins, settings. The launcher and the `.bat` files share one file |
+| `data\7952987A\` | The GTA VI data folder. The first run copies your BunsMod story save here |
 | `IPA\` | Your `.ipa` files (never uploaded) |
 | Your VM folder | `Disk.img` = the virtual iPhone. All iOS data lives here |
 | VM folder `.pocket_ios_installed_ipas.txt` | List of apps that were already installed |

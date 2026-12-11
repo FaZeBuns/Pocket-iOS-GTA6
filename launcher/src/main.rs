@@ -14,7 +14,7 @@ use std::thread;
 use std::time::Duration;
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-const VERSION: &str = "1.1.04";
+const VERSION: &str = "1.1.05";
 const RELEASES_PAGE: &str = "https://github.com/FaZeBuns/Pocket-iOS-GTA6/releases/latest";
 const RELEASE_API: &str = "https://api.github.com/repos/FaZeBuns/Pocket-iOS-GTA6/releases/latest";
 const LAUNCHER_ASSET: &str = "https://github.com/FaZeBuns/Pocket-iOS-GTA6/releases/latest/download/Pocket-iOS-Launcher.exe";
@@ -52,7 +52,7 @@ fn load_config(path: &Path) -> HashMap<String, String> {
 
 fn save_config(path: &Path, map: &HashMap<String, String>) {
     let mut out = String::new();
-    for key in ["GAME_DIR", "LARP_DIR", "VPHONE_APP", "VPHONE_VM"] {
+    for key in ["GAME_DIR", "LARP_DIR", "VPHONE_APP", "VPHONE_VM", "PHONE_SAVE"] {
         if let Some(v) = map.get(key) {
             out.push_str(&format!("{key}={v}\n"));
         }
@@ -180,6 +180,153 @@ fn find_vm_dir(root: &Path, parent: &Path) -> Option<String> {
     None
 }
 
+/// Sum the numbers in a save file. A save with more progress has a higher sum,
+/// so a new empty save never wins over the player's real one.
+fn save_score(path: &Path) -> u64 {
+    let Ok(text) = fs::read_to_string(path) else {
+        return 0;
+    };
+    let mut total = 0u64;
+    let mut run = String::new();
+    for ch in text.chars() {
+        if ch.is_ascii_digit() {
+            run.push(ch);
+            continue;
+        }
+        if !run.is_empty() {
+            if let Ok(n) = run.parse::<u64>() {
+                total = total.saturating_add(n.min(1_000_000));
+            }
+            run.clear();
+        }
+    }
+    total
+}
+
+/// One shared save file for the launcher and the .bat files on this PC.
+fn universal_save_path() -> PathBuf {
+    match env::var("LOCALAPPDATA").ok().map(PathBuf::from) {
+        Some(la) => la.join("Pocket-iOS").join("phone_arcade_save.toml"),
+        None => PathBuf::from("phone_arcade_save.toml"),
+    }
+}
+
+fn push_save(out: &mut Vec<PathBuf>, path: PathBuf) {
+    if !out.contains(&path) {
+        out.push(path);
+    }
+}
+
+/// Every place a phone save can be: this folder, the old .bat folders, Desktop
+/// installs one and two levels down, and the shared LocalAppData folder.
+fn save_candidates(root: &Path) -> Vec<PathBuf> {
+    const NAME: &str = "phone_arcade_save.toml";
+    let mut out: Vec<PathBuf> = Vec::new();
+    if let Ok(p) = env::var("VICTORY_PHONE_SAVE") {
+        if !p.trim().is_empty() {
+            push_save(&mut out, PathBuf::from(p));
+        }
+    }
+    push_save(&mut out, root.join(NAME));
+    push_save(&mut out, root.join("bin").join(NAME));
+    push_save(&mut out, universal_save_path());
+    let mut bases: Vec<PathBuf> = Vec::new();
+    if let Some(parent) = root.parent() {
+        bases.push(parent.to_path_buf());
+    }
+    if let Some(home) = env::var("USERPROFILE").ok().map(PathBuf::from) {
+        bases.push(home.join("Desktop"));
+        bases.push(home.join("Downloads"));
+        bases.push(home.join("Documents"));
+    }
+    if let Some(la) = env::var("LOCALAPPDATA").ok().map(PathBuf::from) {
+        bases.push(la);
+    }
+    if let Some(ad) = env::var("APPDATA").ok().map(PathBuf::from) {
+        bases.push(ad);
+    }
+    for base in bases {
+        push_save(&mut out, base.join(NAME));
+        push_save(&mut out, base.join("bin").join(NAME));
+        let Ok(entries) = fs::read_dir(&base) else {
+            continue;
+        };
+        let mut children: Vec<PathBuf> = entries
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| p.is_dir())
+            .collect();
+        children.sort();
+        for child in children {
+            push_save(&mut out, child.join(NAME));
+            push_save(&mut out, child.join("bin").join(NAME));
+        }
+    }
+    out.retain(|p| p.is_file());
+    out
+}
+
+/// Pick the save with the most progress. A new empty save can never win.
+fn find_phone_save(root: &Path) -> Option<PathBuf> {
+    let mut best: Option<(u64, std::time::SystemTime, PathBuf)> = None;
+    for path in save_candidates(root) {
+        let score = save_score(&path);
+        let seen = fs::metadata(&path)
+            .and_then(|m| m.modified())
+            .unwrap_or(std::time::UNIX_EPOCH);
+        let better = match &best {
+            None => true,
+            Some((best_score, best_seen, _)) => score > *best_score || (score == *best_score && seen > *best_seen),
+        };
+        if better {
+            best = Some((score, seen, path));
+        }
+    }
+    best.map(|(_, _, path)| path)
+}
+
+/// BunsMod keeps the shared GTA VI story save here. The old .bat copied it in.
+fn shared_story_save() -> Option<PathBuf> {
+    let la = env::var("LOCALAPPDATA").ok().map(PathBuf::from)?;
+    let dir = la.join("darner").join("data").join("7952987A");
+    dir.join("storage").is_dir().then_some(dir)
+}
+
+fn copy_tree(from: &Path, to: &Path) {
+    if !from.is_dir() {
+        return;
+    }
+    let _ = fs::create_dir_all(to);
+    let Ok(entries) = fs::read_dir(from) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let src = entry.path();
+        let dst = to.join(entry.file_name());
+        if src.is_dir() {
+            copy_tree(&src, &dst);
+        } else {
+            let _ = fs::copy(&src, &dst);
+        }
+    }
+}
+
+/// The data folder for larp.exe. On the first run it takes a copy of the
+/// shared BunsMod story save, so GTA VI continues a real save, not a new game.
+fn story_data_dir(root: &Path) -> PathBuf {
+    let target = root.join("data");
+    let slot = target.join("7952987A");
+    if !slot.join("storage").is_dir() {
+        if let Some(shared) = shared_story_save() {
+            let _ = fs::create_dir_all(&slot);
+            copy_tree(&shared.join("saves"), &slot.join("saves"));
+            copy_tree(&shared.join("storage"), &slot.join("storage"));
+        }
+    }
+    let _ = fs::create_dir_all(&target);
+    target
+}
+
 /// Instant (<10ms) check of known common locations — never blocks startup!
 fn quick_detect(root: &Path, cfg: &mut HashMap<String, String>) {
     let parent = root.parent().map(|p| p.to_path_buf()).unwrap_or_else(|| root.to_path_buf());
@@ -225,6 +372,20 @@ fn quick_detect(root: &Path, cfg: &mut HashMap<String, String>) {
         if let Some(d) = find_vm_dir(root, &parent) {
             cfg.insert("VPHONE_VM".into(), d);
         }
+    }
+    // Keep the phone game save that this PC already has. Without this, larp.exe
+    // wrote a new empty save next to larp.exe and every score was gone.
+    let current = cfg.get("PHONE_SAVE").map(PathBuf::from).filter(|p| p.is_file());
+    let keep = current.as_ref().map(|p| save_score(p)).unwrap_or(0);
+    if let Some(found) = find_phone_save(root) {
+        if save_score(&found) > keep {
+            cfg.insert("PHONE_SAVE".into(), found.to_string_lossy().into_owned());
+        }
+    } else if current.is_none() {
+        cfg.insert(
+            "PHONE_SAVE".into(),
+            universal_save_path().to_string_lossy().into_owned(),
+        );
     }
 }
 
@@ -928,6 +1089,16 @@ fn main() {
         }
     }
 
+    // Use the save this PC already has, so high scores and settings continue.
+    let phone_save = cfg
+        .get("PHONE_SAVE")
+        .cloned()
+        .filter(|p| !p.trim().is_empty())
+        .unwrap_or_else(|| universal_save_path().to_string_lossy().into_owned());
+    let story_data = story_data_dir(&root);
+    log_line(&root, &format!("play: phone save={phone_save}"));
+    log_line(&root, &format!("play: story data={}", story_data.display()));
+
     // Pre-boot & auto-unlock headless iOS 27 in parallel while GTA VI loads!
     start_headless_ios(&vphone_app, &vphone_vm);
     log_line(&root, &format!("play: ios started vm={vphone_vm}"));
@@ -975,6 +1146,13 @@ fn main() {
             .env("LARP_PROMPTS", "auto")
             .env("LARP_TRAINER", "0")
             .env("LARP_D3D12_DRED", "1")
+            // The phone game save and the shared GTA VI story save.
+            .env("VICTORY_PHONE_SAVE", &phone_save)
+            .env("LARP_DATA_DIR", &story_data)
+            // larp.exe reads these two names to find the phone. Absolute paths,
+            // so the Disk.img is the one this launcher found.
+            .env("POCKET_IOS_RUNTIME_DIR", &vphone_app)
+            .env("POCKET_IOS_VM_DIR", &vphone_vm)
             .env("POCKET_IOS_VPHONE_APP", &vphone_app)
             .env("POCKET_IOS_VPHONE_VM", &vphone_vm)
             .creation_flags(CREATE_NO_WINDOW)
@@ -1046,6 +1224,43 @@ mod tests {
     #[test]
     fn reads_saved_phone_paths_with_bom_and_quotes() {
         assert_eq!(clean_path_line("\u{feff}\"C:\\phones\\ios27\"\r"), "C:\\phones\\ios27");
+    }
+
+    #[test]
+    fn a_save_with_more_progress_scores_higher() {
+        let dir = env::temp_dir().join("pocket_ios_save_score_test");
+        let _ = fs::create_dir_all(&dir);
+        let fresh = dir.join("fresh.toml");
+        let played = dir.join("played.toml");
+        let _ = fs::write(&fresh, "volume_pct = 65\ngd_total_attempts = 0\nflappy_theme = 1\n");
+        let _ = fs::write(
+            &played,
+            "volume_pct = 100\ngd_total_attempts = 79\nflappy_best = 16\nss_coins = 242\n",
+        );
+        assert!(save_score(&played) > save_score(&fresh));
+        assert_eq!(save_score(&dir.join("missing.toml")), 0);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn picks_the_save_with_the_most_progress() {
+        let dir = env::temp_dir().join("pocket_ios_save_pick_test");
+        let _ = fs::remove_dir_all(&dir);
+        let root = dir.join("Pocket-iOS");
+        let old_bat = dir.join("gta6phone-iphone-duo").join("bin");
+        fs::create_dir_all(&root).unwrap();
+        fs::create_dir_all(&old_bat).unwrap();
+        fs::write(root.join("phone_arcade_save.toml"), "gd_total_attempts = 500000\n").unwrap();
+        fs::write(
+            old_bat.join("phone_arcade_save.toml"),
+            "gd_total_attempts = 999999\nss_coins = 900000\n",
+        )
+        .unwrap();
+        assert_eq!(
+            find_phone_save(&root),
+            Some(old_bat.join("phone_arcade_save.toml"))
+        );
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
