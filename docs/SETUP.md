@@ -42,14 +42,14 @@ Pocket-iOS does **not** include GTA VI, Apple firmware, iOS disk images or `.ipa
 
 ## 4. Make the virtual iPhone (one time)
 
-1. Press **`Set Up iOS 27 VM`**.
-2. The vphone window opens. Follow it:
+1. Click **step 2** in the launcher, then press the **...** button on that row.
+2. Choose **Yes**. The vphone window opens. Follow it:
    - Let it download the iOS firmware from Apple (several GB).
    - Create the VM.
    - Wait until the VM finishes. Close the window.
-3. Back in the launcher, press **Browse...** on **Virtual iPhone folder** and pick the folder that contains `Disk.img`.
+3. Back in the launcher, click **step 2** and pick the folder that contains `Disk.img`.
    - The launcher also finds a folder named `vphone-ios27` next to the exe by itself.
-4. The row `Virtual iPhone (Disk.img)` turns green.
+4. Step 2 now shows **READY**, and the status pill counts one less step.
 
 ---
 
@@ -60,8 +60,10 @@ Virtual iOS cannot sign in to the App Store. Use **decrypted `.ipa`** files that
 Three ways, all work:
 
 - **Drag** one or more `.ipa` files onto the **`Pocket-iOS.exe`** file icon.
-- **Drag** them onto the launcher window, then press **`Install .IPA...`** — or drop them into the `IPA\` folder and press **`SETUP && PLAY`**: every new `.ipa` installs on launch.
-- Press **`Install .IPA...`** and pick the files.
+- **Drag** them onto the launcher window, then press **`PLAY POCKET-iOS`**.
+- Press **`+ IPA`** on step 3 and pick the files.
+
+Every new `.ipa` in the `IPA\` folder also installs once on the next launch.
 
 The launcher boots iOS in the background, installs the app, and shuts iOS down so the change is saved to `Disk.img`.
 
@@ -69,7 +71,7 @@ The launcher boots iOS in the background, installs the app, and shuts iOS down s
 
 ## 6. Play
 
-1. Press **`SETUP && PLAY POCKET-iOS`**.
+1. Press **`PLAY POCKET-iOS`** (the blue button at the bottom).
 2. Wait for GTA VI to load. Headless iOS 27 boots at the same time; you see no extra window.
 3. In game, press **`Up Arrow`** (or `B`, or D-Pad Up) to take out the phone.
 4. Move to the **`POCKET-iOS`** icon (row 4) and press **`A`** or **`Space`**.
@@ -95,10 +97,10 @@ The launcher boots iOS in the background, installs the app, and shuts iOS down s
 ## 7. Updates
 
 - The launcher asks GitHub for the newest release on every start.
-- If a newer version exists, an amber **`UPDATE POCKET-iOS NOW`** button appears. Press it. It downloads the small launcher, swaps it and restarts.
-- **`Runtime Files`** downloads the full 260 MB bundle into the same folder. Use it after a big runtime update, or if `bin\larp.exe` is missing.
-- **`Check Updates`** asks GitHub again.
-- `Releases Page` opens the download page in your browser.
+- If a newer version exists, an amber card appears with **`UPDATE NOW`**. Press it. It downloads the small launcher, swaps it and restarts.
+- **`Runtime`** downloads the full 260 MB bundle to `%TEMP%` and copies it into this folder. Use it after a big runtime update, or if `bin\larp.exe` is missing.
+- **`Updates`** asks GitHub again.
+- **`Releases`** opens the download page in your browser.
 
 ---
 
@@ -106,9 +108,9 @@ The launcher boots iOS in the background, installs the app, and shuts iOS down s
 
 | Symptom | Fix |
 |---|---|
-| `[ MISS ] GTA VI runtime` | Run `Runtime Files`, or re-extract `Pocket-iOS.exe.zip` into the same folder |
-| `[ MISS ] Virtual iPhone` | Do step 4, or Browse... to the folder with `Disk.img` |
-| `[ MISS ] Python 3` | Install Python 3, tick **Add python.exe to PATH**, then start the launcher again |
+| Step 2 says runtime missing | Press **Runtime**, or re-extract `Pocket-iOS.exe.zip` into the same folder |
+| Step 2 says MISSING with no VM | Do step 4, or click step 2 to browse for `Disk.img` |
+| Step 4 says MISSING | Install Python 3, tick **Add python.exe to PATH**, then start the launcher again |
 | App Store or Apple ID does not work | It cannot work on a virtual iPhone. Use decrypted `.ipa` files |
 | App installs but will not open | The app needs the App Store or hardware security. Try another app |
 | No iOS picture on the phone | Start the game through the launcher, not through `larp.exe` alone |

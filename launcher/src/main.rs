@@ -14,7 +14,7 @@ use std::thread;
 use std::time::Duration;
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-const VERSION: &str = "1.1.01";
+const VERSION: &str = "1.1.02";
 const RELEASES_PAGE: &str = "https://github.com/FaZeBuns/Pocket-iOS-GTA6/releases/latest";
 const RELEASE_API: &str = "https://api.github.com/repos/FaZeBuns/Pocket-iOS-GTA6/releases/latest";
 const LAUNCHER_ASSET: &str = "https://github.com/FaZeBuns/Pocket-iOS-GTA6/releases/latest/download/Pocket-iOS-Launcher.exe";
@@ -25,6 +25,7 @@ const VPHONE_RELEASES: &str = "https://github.com/atomsprout/vphone-windows/rele
 // Fallback copies of the helper scripts, so a launcher-only download still works.
 const INSTALL_PY: &str = include_str!("../../scripts/install_ipa.py");
 const PREWARM_PY: &str = include_str!("../../scripts/prewarm_pocket_ios.py");
+const BANNER_GIF: &[u8] = include_bytes!("../assets/banner.gif");
 
 fn exe_dir() -> PathBuf {
     env::current_exe()
@@ -141,6 +142,29 @@ fn python_cmd() -> Option<&'static str> {
         }
     }
     None
+}
+
+fn python_version() -> Option<String> {
+    let out = Command::new(python_cmd()?)
+        .arg("--version")
+        .creation_flags(CREATE_NO_WINDOW)
+        .output()
+        .ok()?;
+    let mut text = String::from_utf8_lossy(&out.stdout).trim().to_owned();
+    if text.is_empty() {
+        text = String::from_utf8_lossy(&out.stderr).trim().to_owned();
+    }
+    let version = text.trim_start_matches("Python ").trim().to_owned();
+    (!version.is_empty()).then_some(version)
+}
+
+/// The animated banner is embedded, so a launcher-only download still has art.
+fn ensure_banner() -> PathBuf {
+    let path = env::temp_dir().join("pocket_ios_banner.gif");
+    if fs::read(&path).map(|b| b != BANNER_GIF).unwrap_or(true) {
+        let _ = fs::write(&path, BANNER_GIF);
+    }
+    path
 }
 
 fn curl_bin() -> String {
@@ -564,6 +588,8 @@ fn show_launcher_gui(
     let vm = cfg.get("VPHONE_VM").cloned().unwrap_or_default();
     let esc = |s: &str| s.replace('\'', "''");
 
+    let banner = ensure_banner();
+    let exe = env::current_exe().unwrap_or_default();
     let ps = PS_TEMPLATE
         .replace("__VER__", VERSION)
         .replace("__GAME__", &esc(&game))
@@ -571,6 +597,9 @@ fn show_launcher_gui(
         .replace("__ROOT__", &esc(&root.to_string_lossy()))
         .replace("__STATE__", &esc(&update_state_path().to_string_lossy()))
         .replace("__PYOK__", if python_cmd().is_some() { "TRUE" } else { "FALSE" })
+        .replace("__PYVER__", &python_version().unwrap_or_else(|| "3".to_owned()))
+        .replace("__BANNER__", &esc(&banner.to_string_lossy()))
+        .replace("__EXE__", &esc(&exe.to_string_lossy()))
         .replace("__IPA_COUNT__", &ipa_count.to_string())
         .replace("__DROPPED__", &dropped.to_string());
 
@@ -618,308 +647,7 @@ fn take_dropped(cfg: &mut HashMap<String, String>) -> Vec<PathBuf> {
     out
 }
 
-const PS_TEMPLATE: &str = r#"
-Add-Type -AssemblyName System.Windows.Forms
-Add-Type -AssemblyName System.Drawing
-[System.Windows.Forms.Application]::EnableVisualStyles()
-
-$f = New-Object System.Windows.Forms.Form
-$f.Text = 'Pocket-iOS v__VER__ for GTA VI'
-$f.ClientSize = New-Object System.Drawing.Size(584, 610)
-$f.StartPosition = 'CenterScreen'
-$f.FormBorderStyle = 'FixedDialog'
-$f.MaximizeBox = $false
-$f.BackColor = [System.Drawing.Color]::FromArgb(16, 18, 26)
-$f.ForeColor = [System.Drawing.Color]::White
-$f.TopMost = $true
-$f.Add_Shown({ $f.TopMost = $false; $f.Activate() })
-
-$title = New-Object System.Windows.Forms.Label
-$title.Text = 'POCKET-iOS  FOR  GTA VI'
-$title.Font = New-Object System.Drawing.Font('Segoe UI', 17, [System.Drawing.FontStyle]::Bold)
-$title.ForeColor = [System.Drawing.Color]::FromArgb(84, 198, 255)
-$title.Location = New-Object System.Drawing.Point(22, 12)
-$title.AutoSize = $true
-$f.Controls.Add($title)
-
-$sub = New-Object System.Windows.Forms.Label
-$sub.Text = 'v__VER__  |  Real headless iOS 27 on GTA VI 3D phone  |  Zero second windows'
-$sub.Font = New-Object System.Drawing.Font('Segoe UI', 9)
-$sub.ForeColor = [System.Drawing.Color]::FromArgb(160, 175, 200)
-$sub.Location = New-Object System.Drawing.Point(24, 44)
-$sub.AutoSize = $true
-$f.Controls.Add($sub)
-
-$drop = New-Object System.Windows.Forms.Panel
-$drop.Location = New-Object System.Drawing.Point(22, 68)
-$drop.Size = New-Object System.Drawing.Size(540, 44)
-$drop.BorderStyle = 'FixedSingle'
-$drop.BackColor = [System.Drawing.Color]::FromArgb(24, 30, 44)
-$f.Controls.Add($drop)
-
-$dropLbl = New-Object System.Windows.Forms.Label
-$dropLbl.Text = 'DROP .IPA FILES OR FOLDERS HERE   (or drag them onto Pocket-iOS.exe)'
-$dropLbl.Font = New-Object System.Drawing.Font('Segoe UI', 9, [System.Drawing.FontStyle]::Bold)
-$dropLbl.ForeColor = [System.Drawing.Color]::FromArgb(120, 200, 255)
-$dropLbl.TextAlign = 'MiddleCenter'
-$dropLbl.Dock = 'Fill'
-$drop.Controls.Add($dropLbl)
-
-function MakeRow($y, $label, $val) {
-    $l = New-Object System.Windows.Forms.Label
-    $l.Text = $label
-    $l.Font = New-Object System.Drawing.Font('Segoe UI', 9, [System.Drawing.FontStyle]::Bold)
-    $l.ForeColor = [System.Drawing.Color]::FromArgb(205, 218, 238)
-    $l.Location = New-Object System.Drawing.Point(22, $y)
-    $l.AutoSize = $true
-    $f.Controls.Add($l)
-
-    $tb = New-Object System.Windows.Forms.TextBox
-    $tb.Text = $val
-    $tb.Location = New-Object System.Drawing.Point(22, ($y + 20))
-    $tb.Size = New-Object System.Drawing.Size(452, 24)
-    $tb.BackColor = [System.Drawing.Color]::FromArgb(28, 32, 44)
-    $tb.ForeColor = [System.Drawing.Color]::White
-    $tb.BorderStyle = 'FixedSingle'
-    $f.Controls.Add($tb)
-
-    $btn = New-Object System.Windows.Forms.Button
-    $btn.Text = 'Browse...'
-    $btn.Location = New-Object System.Drawing.Point(480, ($y + 19))
-    $btn.Size = New-Object System.Drawing.Size(82, 26)
-    $btn.FlatStyle = 'Flat'
-    $btn.FlatAppearance.BorderColor = [System.Drawing.Color]::FromArgb(72, 82, 108)
-    $btn.BackColor = [System.Drawing.Color]::FromArgb(42, 48, 66)
-    $btn.ForeColor = [System.Drawing.Color]::White
-    $btn.Add_Click({
-        $d = New-Object System.Windows.Forms.FolderBrowserDialog
-        $d.Description = $label
-        if ($d.ShowDialog() -eq 'OK') { $tb.Text = $d.SelectedPath }
-    }.GetNewClosure())
-    $f.Controls.Add($btn)
-    return $tb
-}
-
-$tbGame = MakeRow 118 'GTA VI game folder (contains game_scarlett_master.exe)' '__GAME__'
-$tbVm   = MakeRow 174 'Virtual iPhone folder (contains Disk.img)' '__VM__'
-
-$status = New-Object System.Windows.Forms.Label
-$status.Font = New-Object System.Drawing.Font('Consolas', 8.5)
-$status.Location = New-Object System.Drawing.Point(22, 228)
-$status.Size = New-Object System.Drawing.Size(540, 96)
-$status.ForeColor = [System.Drawing.Color]::FromArgb(190, 205, 228)
-$f.Controls.Add($status)
-
-$script:pyOk = ('__PYOK__' -eq 'TRUE')
-$script:droppedIpas = @()
-$script:droppedCount = __DROPPED__
-
-function Mark($ok, $text) {
-    if ($ok) { return '[ READY ]  ' + $text } else { return '[ MISS ]  ' + $text }
-}
-
-function HasPath($p) {
-    if ([string]::IsNullOrWhiteSpace($p)) { return $false }
-    try { return Test-Path -LiteralPath $p } catch { return $false }
-}
-
-function HasFile($dir, $name) {
-    if ([string]::IsNullOrWhiteSpace($dir)) { return $false }
-    try { return Test-Path -LiteralPath (Join-Path $dir $name) } catch { return $false }
-}
-
-function RefreshStatus() {
-    $gOk = HasFile $tbGame.Text 'game_scarlett_master.exe'
-    $vOk = HasFile $tbVm.Text 'Disk.img'
-    $lOk = HasFile '__ROOT__' 'bin\larp.exe'
-    $rOk = HasFile '__ROOT__' 'vphone-runtime\app\vphone.ps1'
-
-    $lines = @(
-        (Mark $gOk 'GTA VI game folder'),
-        (Mark $lOk 'GTA VI runtime (bin\larp.exe)'),
-        (Mark $rOk 'iOS runtime (vphone-runtime)'),
-        (Mark $vOk 'Virtual iPhone (Disk.img)'),
-        (Mark $script:pyOk 'Python 3'),
-        ('[ INFO  ]  Apps queued (IPA folder): __IPA_COUNT__')
-    )
-    if ($script:droppedIpas.Count -gt 0 -or $script:droppedCount -gt 0) {
-        $lines += ('[ INFO  ]  Dropped to install: ' + ([Math]::Max($script:droppedIpas.Count, $script:droppedCount)))
-    }
-    $status.Text = ($lines -join "`r`n")
-    if ($gOk -and $vOk -and $lOk -and $rOk) {
-        $status.ForeColor = [System.Drawing.Color]::FromArgb(120, 230, 160)
-    } else {
-        $status.ForeColor = [System.Drawing.Color]::FromArgb(210, 200, 170)
-    }
-}
-$tbGame.Add_TextChanged({ RefreshStatus })
-$tbVm.Add_TextChanged({ RefreshStatus })
-RefreshStatus
-
-$enterHandler = {
-    param($s, $e)
-    if ($e.Data.GetDataPresent([System.Windows.Forms.DataFormats]::FileDrop)) { $e.Effect = 'Copy' }
-}
-$dropHandler = {
-    param($s, $e)
-    $items = $e.Data.GetData([System.Windows.Forms.DataFormats]::FileDrop)
-    foreach ($p in $items) {
-        if (HasFile $p 'game_scarlett_master.exe') { $tbGame.Text = $p }
-        elseif (HasFile $p 'Disk.img') { $tbVm.Text = $p }
-        elseif ($p -like '*.ipa') { $script:droppedIpas += $p }
-    }
-    if ($script:droppedIpas.Count -gt 0) {
-        $dropLbl.Text = ('DROP .IPA FILES HERE   |   ' + $script:droppedIpas.Count + ' ready to install')
-        $dropLbl.ForeColor = [System.Drawing.Color]::FromArgb(120, 255, 170)
-    }
-    RefreshStatus
-}
-
-# Accept a drop anywhere in the window, including the drop panel and the buttons.
-function EnableDrop($c) {
-    $c.AllowDrop = $true
-    $c.Add_DragEnter($enterHandler)
-    $c.Add_DragDrop($dropHandler)
-    foreach ($child in $c.Controls) { EnableDrop $child }
-}
-
-$script:action = 'CANCEL'
-
-$btnPlay = New-Object System.Windows.Forms.Button
-$btnPlay.Text = 'SETUP  +  PLAY POCKET-iOS'
-$btnPlay.Font = New-Object System.Drawing.Font('Segoe UI', 13, [System.Drawing.FontStyle]::Bold)
-$btnPlay.Location = New-Object System.Drawing.Point(22, 330)
-$btnPlay.Size = New-Object System.Drawing.Size(540, 50)
-$btnPlay.FlatStyle = 'Flat'
-$btnPlay.FlatAppearance.BorderSize = 0
-$btnPlay.BackColor = [System.Drawing.Color]::FromArgb(46, 164, 79)
-$btnPlay.ForeColor = [System.Drawing.Color]::White
-$btnPlay.Add_Click({
-    if (-not (HasFile $tbGame.Text 'game_scarlett_master.exe')) {
-        $d = New-Object System.Windows.Forms.FolderBrowserDialog
-        $d.Description = 'Select your GTA VI folder (containing game_scarlett_master.exe)'
-        if ($d.ShowDialog() -ne 'OK') { return }
-        $tbGame.Text = $d.SelectedPath
-        if (-not (HasFile $tbGame.Text 'game_scarlett_master.exe')) {
-            [System.Windows.Forms.MessageBox]::Show('Could not find game_scarlett_master.exe in that folder.', 'Pocket-iOS')
-            return
-        }
-    }
-    if (-not (HasFile $tbVm.Text 'Disk.img')) {
-        $ans = [System.Windows.Forms.MessageBox]::Show(
-            'No virtual iPhone (Disk.img) is selected yet.' + [Environment]::NewLine + [Environment]::NewLine +
-            'Yes  = open the guided iOS 27 VM creator now.' + [Environment]::NewLine +
-            'No   = browse for an existing VM folder.',
-            'Pocket-iOS Setup',
-            [System.Windows.Forms.MessageBoxButtons]::YesNoCancel,
-            [System.Windows.Forms.MessageBoxIcon]::Question
-        )
-        if ($ans -eq 'Yes') { $script:action = 'CREATE_VM'; $f.Close(); return }
-        if ($ans -eq 'No') {
-            $d = New-Object System.Windows.Forms.FolderBrowserDialog
-            $d.Description = 'Select your virtual iPhone folder (containing Disk.img)'
-            if ($d.ShowDialog() -ne 'OK') { return }
-            $tbVm.Text = $d.SelectedPath
-            if (-not (HasFile $tbVm.Text 'Disk.img')) {
-                [System.Windows.Forms.MessageBox]::Show('Could not find Disk.img in that folder.', 'Pocket-iOS')
-                return
-            }
-        } else { return }
-    }
-    $script:action = 'PLAY'
-    $f.Close()
-})
-$f.Controls.Add($btnPlay)
-
-function MakeSmall($text, $x, $y, $w, $r, $g, $b, $action) {
-    $btn = New-Object System.Windows.Forms.Button
-    $btn.Text = $text
-    $btn.Font = New-Object System.Drawing.Font('Segoe UI', 9, [System.Drawing.FontStyle]::Bold)
-    $btn.Location = New-Object System.Drawing.Point($x, $y)
-    $btn.Size = New-Object System.Drawing.Size($w, 32)
-    $btn.FlatStyle = 'Flat'
-    $btn.FlatAppearance.BorderSize = 0
-    $btn.BackColor = [System.Drawing.Color]::FromArgb($r, $g, $b)
-    $btn.ForeColor = [System.Drawing.Color]::White
-    $btn.Add_Click({ $script:action = $action; $f.Close() }.GetNewClosure())
-    $f.Controls.Add($btn)
-}
-
-MakeSmall 'Install .IPA...' 22 390 178 94 66 202 'INSTALL_IPA' | Out-Null
-MakeSmall 'Open IPA Folder' 208 390 160 42 48 66 'OPEN_IPA' | Out-Null
-MakeSmall 'Set Up iOS 27 VM' 376 390 186 30 108 210 'CREATE_VM' | Out-Null
-
-MakeSmall 'Setup Guide' 22 428 118 42 48 66 'GUIDE' | Out-Null
-MakeSmall 'Check Updates' 148 428 140 42 48 66 'CHECK' | Out-Null
-MakeSmall 'Runtime Files' 296 428 130 42 48 66 'RUNTIME' | Out-Null
-MakeSmall 'Releases Page' 434 428 128 42 48 66 'RELEASES' | Out-Null
-
-$updLbl = New-Object System.Windows.Forms.Label
-$updLbl.Text = 'Checking GitHub for updates...'
-$updLbl.Font = New-Object System.Drawing.Font('Segoe UI', 9)
-$updLbl.ForeColor = [System.Drawing.Color]::FromArgb(150, 165, 190)
-$updLbl.Location = New-Object System.Drawing.Point(22, 470)
-$updLbl.Size = New-Object System.Drawing.Size(540, 20)
-$f.Controls.Add($updLbl)
-
-$btnUpd = New-Object System.Windows.Forms.Button
-$btnUpd.Text = 'UPDATE POCKET-iOS NOW'
-$btnUpd.Font = New-Object System.Drawing.Font('Segoe UI', 10.5, [System.Drawing.FontStyle]::Bold)
-$btnUpd.Location = New-Object System.Drawing.Point(22, 494)
-$btnUpd.Size = New-Object System.Drawing.Size(540, 36)
-$btnUpd.FlatStyle = 'Flat'
-$btnUpd.FlatAppearance.BorderSize = 0
-$btnUpd.BackColor = [System.Drawing.Color]::FromArgb(200, 140, 40)
-$btnUpd.ForeColor = [System.Drawing.Color]::White
-$btnUpd.Visible = $false
-$btnUpd.Add_Click({ $script:action = 'UPDATE'; $f.Close() })
-$f.Controls.Add($btnUpd)
-
-$tip = New-Object System.Windows.Forms.Label
-$tip.Text = 'First time? Press Setup Guide. It shows how to get the iOS 27 VM (Disk.img) and add apps.'
-$tip.Font = New-Object System.Drawing.Font('Segoe UI', 8.5)
-$tip.ForeColor = [System.Drawing.Color]::FromArgb(135, 148, 170)
-$tip.Location = New-Object System.Drawing.Point(22, 540)
-$tip.Size = New-Object System.Drawing.Size(540, 30)
-$f.Controls.Add($tip)
-
-$script:ticks = 0
-$timer = New-Object System.Windows.Forms.Timer
-$timer.Interval = 700
-$timer.Add_Tick({
-    $script:ticks++
-    if (HasPath '__STATE__') {
-        $line = ''
-        try { $line = (Get-Content -LiteralPath '__STATE__' -TotalCount 1) } catch {}
-        if ($line -like 'AVAILABLE *') {
-            $updLbl.Text = 'Update available: ' + ($line -replace '^AVAILABLE ', '') + '  (you have v__VER__)'
-            $updLbl.ForeColor = [System.Drawing.Color]::FromArgb(255, 200, 96)
-            $btnUpd.Visible = $true
-            $timer.Stop()
-        } elseif ($line -like 'CURRENT *') {
-            $updLbl.Text = 'You have the newest version (v__VER__).'
-            $updLbl.ForeColor = [System.Drawing.Color]::FromArgb(130, 210, 150)
-            $timer.Stop()
-        } elseif ($line -like 'OFFLINE*') {
-            $updLbl.Text = 'Update check skipped (offline or GitHub is busy).'
-            $updLbl.ForeColor = [System.Drawing.Color]::FromArgb(150, 165, 190)
-            $timer.Stop()
-        }
-    } elseif ($script:ticks -gt 25) {
-        $updLbl.Text = 'Could not reach GitHub. You can still play.'
-        $timer.Stop()
-    }
-})
-$timer.Start()
-
-EnableDrop $f
-
-[void]$f.ShowDialog()
-Write-Output ('ACTION=' + $script:action)
-Write-Output ('GAME_DIR=' + $tbGame.Text)
-Write-Output ('VPHONE_VM=' + $tbVm.Text)
-foreach ($ipa in $script:droppedIpas) { Write-Output ('DROP_IPA=' + $ipa) }
-"#;
+const PS_TEMPLATE: &str = include_str!("gui.ps1");
 
 fn main() {
     let root = exe_dir();

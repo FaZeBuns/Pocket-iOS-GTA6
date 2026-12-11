@@ -1,0 +1,479 @@
+Add-Type -AssemblyName System.Windows.Forms
+Add-Type -AssemblyName System.Drawing
+[System.Windows.Forms.Application]::EnableVisualStyles()
+
+$ink = [System.Drawing.Color]::FromArgb(9, 11, 18)
+$card = [System.Drawing.Color]::FromArgb(18, 22, 33)
+$line = [System.Drawing.Color]::FromArgb(38, 46, 66)
+$dim = [System.Drawing.Color]::FromArgb(138, 152, 178)
+$white = [System.Drawing.Color]::White
+$blue = [System.Drawing.Color]::FromArgb(10, 132, 255)
+$green = [System.Drawing.Color]::FromArgb(48, 209, 88)
+$orange = [System.Drawing.Color]::FromArgb(255, 159, 10)
+$cyan = [System.Drawing.Color]::FromArgb(90, 220, 255)
+
+$f = New-Object System.Windows.Forms.Form
+$f.Text = 'Pocket-iOS  -  v__VER__'
+$f.ClientSize = New-Object System.Drawing.Size(470, 640)
+$f.StartPosition = 'CenterScreen'
+$f.FormBorderStyle = 'FixedSingle'
+$f.MaximizeBox = $false
+$f.BackColor = $ink
+$f.ForeColor = $white
+$f.TopMost = $true
+$f.Add_Shown({ $f.TopMost = $false; $f.Activate() })
+try { $f.Icon = [System.Drawing.Icon]::ExtractAssociatedIcon('__EXE__') } catch {}
+
+# ---------- header: wordmark, version, live clock ----------
+$word = New-Object System.Windows.Forms.Label
+$word.Text = 'POCKET-iOS'
+$word.Font = New-Object System.Drawing.Font('Segoe UI', 15, [System.Drawing.FontStyle]::Bold)
+$word.ForeColor = $white
+$word.Location = New-Object System.Drawing.Point(16, 8)
+$word.AutoSize = $true
+$f.Controls.Add($word)
+
+$ver = New-Object System.Windows.Forms.Label
+$ver.Text = 'v__VER__  -  real iOS 27 on GTA VI'
+$ver.Font = New-Object System.Drawing.Font('Segoe UI', 8.5)
+$ver.ForeColor = $dim
+$ver.Location = New-Object System.Drawing.Point(18, 38)
+$ver.AutoSize = $true
+$f.Controls.Add($ver)
+
+$clock = New-Object System.Windows.Forms.Label
+$clock.Text = (Get-Date -Format 'HH:mm')
+$clock.Font = New-Object System.Drawing.Font('Segoe UI', 14, [System.Drawing.FontStyle]::Bold)
+$clock.ForeColor = $cyan
+$clock.Location = New-Object System.Drawing.Point(320, 8)
+$clock.Size = New-Object System.Drawing.Size(134, 34)
+$clock.TextAlign = 'MiddleRight'
+$f.Controls.Add($clock)
+
+# ---------- animated banner ----------
+$banner = New-Object System.Windows.Forms.PictureBox
+$banner.Location = New-Object System.Drawing.Point(16, 58)
+$banner.Size = New-Object System.Drawing.Size(438, 104)
+$banner.SizeMode = 'Zoom'
+$banner.BackColor = $card
+try { $banner.Image = [System.Drawing.Image]::FromFile('__BANNER__') } catch {}
+$f.Controls.Add($banner)
+
+# ---------- status pill ----------
+$pill = New-Object System.Windows.Forms.Panel
+$pill.Location = New-Object System.Drawing.Point(16, 172)
+$pill.Size = New-Object System.Drawing.Size(438, 34)
+$pill.BackColor = $card
+$f.Controls.Add($pill)
+
+$dot = New-Object System.Windows.Forms.Label
+$dot.Text = [char]0x25CF
+$dot.Font = New-Object System.Drawing.Font('Segoe UI', 12)
+$dot.ForeColor = $orange
+$dot.Location = New-Object System.Drawing.Point(10, 4)
+$dot.Size = New-Object System.Drawing.Size(22, 26)
+$dot.TextAlign = 'MiddleCenter'
+$pill.Controls.Add($dot)
+
+$pillText = New-Object System.Windows.Forms.Label
+$pillText.Text = 'CHECKING FILES...'
+$pillText.Font = New-Object System.Drawing.Font('Segoe UI', 9.5, [System.Drawing.FontStyle]::Bold)
+$pillText.ForeColor = $white
+$pillText.Location = New-Object System.Drawing.Point(38, 5)
+$pillText.Size = New-Object System.Drawing.Size(388, 24)
+$pillText.TextAlign = 'MiddleLeft'
+$pill.Controls.Add($pillText)
+
+$stepsHead = New-Object System.Windows.Forms.Label
+$stepsHead.Text = 'SETUP STEPS'
+$stepsHead.Font = New-Object System.Drawing.Font('Segoe UI', 8, [System.Drawing.FontStyle]::Bold)
+$stepsHead.ForeColor = $dim
+$stepsHead.Location = New-Object System.Drawing.Point(18, 214)
+$stepsHead.AutoSize = $true
+$f.Controls.Add($stepsHead)
+
+# ---------- step cards ----------
+function NewStep($y, $num, $title, $hint) {
+    $p = New-Object System.Windows.Forms.Panel
+    $p.Location = New-Object System.Drawing.Point(16, $y)
+    $p.Size = New-Object System.Drawing.Size(438, 44)
+    $p.BackColor = $card
+
+    $n = New-Object System.Windows.Forms.Label
+    $n.Text = $num
+    $n.Font = New-Object System.Drawing.Font('Segoe UI', 12, [System.Drawing.FontStyle]::Bold)
+    $n.ForeColor = $blue
+    $n.Location = New-Object System.Drawing.Point(12, 8)
+    $n.Size = New-Object System.Drawing.Size(20, 26)
+    $n.TextAlign = 'MiddleCenter'
+    $p.Controls.Add($n)
+
+    $t = New-Object System.Windows.Forms.Label
+    $t.Text = $title
+    $t.Font = New-Object System.Drawing.Font('Segoe UI', 9.5, [System.Drawing.FontStyle]::Bold)
+    $t.ForeColor = $white
+    $t.Location = New-Object System.Drawing.Point(40, 5)
+    $t.Size = New-Object System.Drawing.Size(248, 19)
+    $p.Controls.Add($t)
+
+    $v = New-Object System.Windows.Forms.Label
+    $v.Text = $hint
+    $v.Font = New-Object System.Drawing.Font('Segoe UI', 8)
+    $v.ForeColor = $dim
+    $v.Location = New-Object System.Drawing.Point(40, 23)
+    $v.Size = New-Object System.Drawing.Size(248, 16)
+    $v.AutoEllipsis = $true
+    $p.Controls.Add($v)
+
+    $s = New-Object System.Windows.Forms.Label
+    $s.Text = 'MISSING'
+    $s.Font = New-Object System.Drawing.Font('Segoe UI', 8.5, [System.Drawing.FontStyle]::Bold)
+    $s.ForeColor = $orange
+    $s.Location = New-Object System.Drawing.Point(292, 12)
+    $s.Size = New-Object System.Drawing.Size(74, 20)
+    $s.TextAlign = 'MiddleRight'
+    $p.Controls.Add($s)
+
+    $b = New-Object System.Windows.Forms.Button
+    $b.Text = '...'
+    $b.Font = New-Object System.Drawing.Font('Segoe UI', 9, [System.Drawing.FontStyle]::Bold)
+    $b.Location = New-Object System.Drawing.Point(374, 8)
+    $b.Size = New-Object System.Drawing.Size(54, 28)
+    $b.FlatStyle = 'Flat'
+    $b.FlatAppearance.BorderColor = $line
+    $b.BackColor = [System.Drawing.Color]::FromArgb(26, 32, 48)
+    $b.ForeColor = $white
+    $p.Controls.Add($b)
+
+    $f.Controls.Add($p)
+    return [pscustomobject]@{ Panel = $p; Title = $t; Value = $v; Status = $s; Btn = $b; Num = $n }
+}
+
+$stepGame = NewStep 236 '1' 'GTA VI game folder' 'not set'
+$stepVm = NewStep 288 '2' 'Virtual iPhone (Disk.img)' 'not set'
+$stepApp = NewStep 340 '3' 'Apps (.ipa)' 'none yet'
+$stepPy = NewStep 392 '4' 'Python 3' 'not found'
+
+$bApp = New-Object System.Windows.Forms.Button
+$bApp.Text = '+ IPA'
+$bApp.Font = New-Object System.Drawing.Font('Segoe UI', 8.5, [System.Drawing.FontStyle]::Bold)
+$bApp.Location = New-Object System.Drawing.Point(374, 8)
+$bApp.Size = New-Object System.Drawing.Size(54, 28)
+$bApp.FlatStyle = 'Flat'
+$bApp.FlatAppearance.BorderSize = 0
+$bApp.BackColor = [System.Drawing.Color]::FromArgb(60, 44, 150)
+$bApp.ForeColor = $white
+$f.Controls.Add($bApp)
+$bApp.Parent = $stepApp.Panel
+$stepApp.Btn.Visible = $false
+
+# hidden path holders keep the same data flow as before
+$tbGame = New-Object System.Windows.Forms.TextBox
+$tbGame.Text = '__GAME__'
+$tbGame.Visible = $false
+$f.Controls.Add($tbGame)
+
+$tbVm = New-Object System.Windows.Forms.TextBox
+$tbVm.Text = '__VM__'
+$tbVm.Visible = $false
+$f.Controls.Add($tbVm)
+
+$script:droppedIpas = @()
+$script:droppedCount = __DROPPED__
+$script:pyOk = ('__PYOK__' -eq 'TRUE')
+$script:pyVer = '__PYVER__'
+
+# ---------- small link buttons ----------
+function NewLink($text, $x) {
+    $b = New-Object System.Windows.Forms.Button
+    $b.Text = $text
+    $b.Font = New-Object System.Drawing.Font('Segoe UI', 8)
+    $b.Location = New-Object System.Drawing.Point($x, 444)
+    $b.Size = New-Object System.Drawing.Size(80, 26)
+    $b.FlatStyle = 'Flat'
+    $b.FlatAppearance.BorderColor = $line
+    $b.BackColor = [System.Drawing.Color]::FromArgb(22, 27, 40)
+    $b.ForeColor = [System.Drawing.Color]::FromArgb(200, 214, 236)
+    $f.Controls.Add($b)
+    return $b
+}
+
+$lnkGuide = NewLink 'Setup Guide' 16
+$lnkIpa = NewLink 'IPA Folder' 105
+$lnkRuntime = NewLink 'Runtime' 194
+$lnkUpdates = NewLink 'Updates' 283
+$lnkReleases = NewLink 'Releases' 372
+
+# ---------- update card ----------
+$updCard = New-Object System.Windows.Forms.Panel
+$updCard.Location = New-Object System.Drawing.Point(16, 480)
+$updCard.Size = New-Object System.Drawing.Size(438, 48)
+$updCard.BackColor = [System.Drawing.Color]::FromArgb(46, 34, 14)
+$updCard.Visible = $false
+$f.Controls.Add($updCard)
+
+$updLabel = New-Object System.Windows.Forms.Label
+$updLabel.Text = 'Checking GitHub for updates...'
+$updLabel.Font = New-Object System.Drawing.Font('Segoe UI', 9)
+$updLabel.ForeColor = $orange
+$updLabel.Location = New-Object System.Drawing.Point(12, 6)
+$updLabel.Size = New-Object System.Drawing.Size(250, 36)
+$updCard.Controls.Add($updLabel)
+
+$btnUpdate = New-Object System.Windows.Forms.Button
+$btnUpdate.Text = 'UPDATE NOW'
+$btnUpdate.Font = New-Object System.Drawing.Font('Segoe UI', 9, [System.Drawing.FontStyle]::Bold)
+$btnUpdate.Location = New-Object System.Drawing.Point(272, 8)
+$btnUpdate.Size = New-Object System.Drawing.Size(152, 32)
+$btnUpdate.FlatStyle = 'Flat'
+$btnUpdate.FlatAppearance.BorderSize = 0
+$btnUpdate.BackColor = $orange
+$btnUpdate.ForeColor = [System.Drawing.Color]::FromArgb(26, 16, 0)
+$updCard.Controls.Add($btnUpdate)
+
+# ---------- play ----------
+$btnPlay = New-Object System.Windows.Forms.Button
+$btnPlay.Text = [char]0x25B6 + '   PLAY POCKET-iOS'
+$btnPlay.Font = New-Object System.Drawing.Font('Segoe UI', 13, [System.Drawing.FontStyle]::Bold)
+$btnPlay.Location = New-Object System.Drawing.Point(16, 538)
+$btnPlay.Size = New-Object System.Drawing.Size(438, 50)
+$btnPlay.FlatStyle = 'Flat'
+$btnPlay.FlatAppearance.BorderSize = 0
+$btnPlay.BackColor = $blue
+$btnPlay.ForeColor = $white
+$f.Controls.Add($btnPlay)
+
+$tip = New-Object System.Windows.Forms.Label
+$tip.Text = 'Drag .ipa files anywhere in this window. Drop a GTA VI folder or a Disk.img folder to fill a step.'
+$tip.Font = New-Object System.Drawing.Font('Segoe UI', 8)
+$tip.ForeColor = $dim
+$tip.Location = New-Object System.Drawing.Point(18, 594)
+$tip.Size = New-Object System.Drawing.Size(434, 32)
+$f.Controls.Add($tip)
+
+# ---------- state ----------
+$script:action = 'CANCEL'
+
+function HasPath($p) {
+    if ([string]::IsNullOrWhiteSpace($p)) { return $false }
+    try { return Test-Path -LiteralPath $p } catch { return $false }
+}
+
+function HasFile($dir, $name) {
+    if ([string]::IsNullOrWhiteSpace($dir)) { return $false }
+    try { return Test-Path -LiteralPath (Join-Path $dir $name) } catch { return $false }
+}
+
+function SetRow($row, $ok, $value) {
+    if ($ok) {
+        $row.Status.Text = 'READY'
+        $row.Status.ForeColor = $green
+    } else {
+        $row.Status.Text = 'MISSING'
+        $row.Status.ForeColor = $orange
+    }
+    $row.Value.Text = $value
+}
+
+function RefreshStatus() {
+    $game = $tbGame.Text
+    $vm = $tbVm.Text
+    $gOk = HasFile $game 'game_scarlett_master.exe'
+    $vOk = HasFile $vm 'Disk.img'
+    $lOk = HasFile '__ROOT__' 'bin\larp.exe'
+    $apps = __IPA_COUNT__
+
+    if ($gOk) { SetRow $stepGame $true $game } else { SetRow $stepGame $false 'Click this step to pick the folder with game_scarlett_master.exe' }
+
+    $vmText = $vm
+    if (-not $vOk) { $vmText = 'Click to browse, or ... to make a new VM' }
+    SetRow $stepVm $vOk $vmText
+
+    $appText = "$apps app(s) in IPA\ folder"
+    if ($script:droppedIpas.Count -gt 0) { $appText = $appText + '  +  ' + $script:droppedIpas.Count + ' dropped' }
+    if ($apps -gt 0 -or $script:droppedIpas.Count -gt 0) {
+        SetRow $stepApp $true $appText
+    } else {
+        $stepApp.Status.Text = 'OPTIONAL'
+        $stepApp.Status.ForeColor = $dim
+        $stepApp.Value.Text = $appText
+    }
+
+    if ($script:pyOk) { SetRow $stepPy $true ('Python ' + $script:pyVer) } else { SetRow $stepPy $false 'Install Python 3 and tick Add to PATH' }
+
+    $missing = 0
+    if (-not $gOk) { $missing++ }
+    if (-not $vOk) { $missing++ }
+    if (-not $lOk) { $missing++ }
+    if (-not $script:pyOk) { $missing++ }
+
+    if (-not $lOk) {
+        $pillText.Text = 'RUNTIME FILES MISSING  -  press Runtime'
+        $dot.ForeColor = $orange
+    } elseif ($missing -eq 0) {
+        $pillText.Text = 'READY TO PLAY  -  press PLAY below'
+        $dot.ForeColor = $green
+    } else {
+        $pillText.Text = "$missing STEP(S) LEFT  -  start at step 1"
+        $dot.ForeColor = $orange
+    }
+}
+RefreshStatus
+
+$clockTimer = New-Object System.Windows.Forms.Timer
+$clockTimer.Interval = 1000
+$clockTimer.Add_Tick({
+    $clock.Text = (Get-Date -Format 'HH:mm')
+    if ($dot.ForeColor -eq $green) { $dot.ForeColor = [System.Drawing.Color]::FromArgb(24, 140, 64) }
+    else { $dot.ForeColor = $green }
+})
+$clockTimer.Start()
+
+# ---------- actions ----------
+function BrowseGame() {
+    $d = New-Object System.Windows.Forms.FolderBrowserDialog
+    $d.Description = 'Select the folder that contains game_scarlett_master.exe'
+    if ($d.ShowDialog() -eq 'OK') { $tbGame.Text = $d.SelectedPath; RefreshStatus }
+}
+
+function BrowseVm() {
+    $d = New-Object System.Windows.Forms.FolderBrowserDialog
+    $d.Description = 'Select the folder that contains Disk.img'
+    if ($d.ShowDialog() -eq 'OK') { $tbVm.Text = $d.SelectedPath; RefreshStatus }
+}
+
+foreach ($c in @($stepGame.Panel, $stepGame.Title, $stepGame.Value, $stepGame.Status, $stepGame.Btn)) {
+    $c.Add_Click({ BrowseGame }.GetNewClosure())
+}
+foreach ($c in @($stepVm.Panel, $stepVm.Title, $stepVm.Value, $stepVm.Status)) {
+    $c.Add_Click({ BrowseVm }.GetNewClosure())
+}
+$stepVm.Btn.Add_Click({
+    $ans = [System.Windows.Forms.MessageBox]::Show(
+        'Do you want to make a new iOS 27 VM now?' + [Environment]::NewLine + [Environment]::NewLine +
+        'Yes  = open the guided VM maker (downloads the iOS firmware from Apple)' + [Environment]::NewLine +
+        'No   = browse for a folder that already has Disk.img',
+        'Pocket-iOS step 2',
+        [System.Windows.Forms.MessageBoxButtons]::YesNoCancel,
+        [System.Windows.Forms.MessageBoxIcon]::Question
+    )
+    if ($ans -eq 'Yes') { $script:action = 'CREATE_VM'; $f.Close() }
+    elseif ($ans -eq 'No') { BrowseVm }
+})
+foreach ($c in @($stepApp.Panel, $stepApp.Title, $stepApp.Value, $stepApp.Status)) {
+    $c.Add_Click({ $script:action = 'OPEN_IPA'; $f.Close() }.GetNewClosure())
+}
+$bApp.Add_Click({ $script:action = 'INSTALL_IPA'; $f.Close() })
+$stepPy.Panel.Add_Click({ Start-Process 'https://www.python.org/downloads/windows/' })
+$stepPy.Title.Add_Click({ Start-Process 'https://www.python.org/downloads/windows/' })
+$stepPy.Btn.Add_Click({ Start-Process 'https://www.python.org/downloads/windows/' })
+
+$lnkGuide.Add_Click({ $script:action = 'GUIDE'; $f.Close() })
+$lnkIpa.Add_Click({ $script:action = 'OPEN_IPA'; $f.Close() })
+$lnkRuntime.Add_Click({ $script:action = 'RUNTIME'; $f.Close() })
+$lnkUpdates.Add_Click({ $script:action = 'CHECK'; $f.Close() })
+$lnkReleases.Add_Click({ $script:action = 'RELEASES'; $f.Close() })
+$btnUpdate.Add_Click({ $script:action = 'UPDATE'; $f.Close() })
+
+$btnPlay.Add_Click({
+    if (-not (HasFile $tbGame.Text 'game_scarlett_master.exe')) {
+        $d = New-Object System.Windows.Forms.FolderBrowserDialog
+        $d.Description = 'Select the folder that contains game_scarlett_master.exe'
+        if ($d.ShowDialog() -ne 'OK') { return }
+        $tbGame.Text = $d.SelectedPath
+        if (-not (HasFile $tbGame.Text 'game_scarlett_master.exe')) {
+            [System.Windows.Forms.MessageBox]::Show('No game_scarlett_master.exe in that folder.', 'Pocket-iOS')
+            return
+        }
+    }
+    if (-not (HasFile $tbVm.Text 'Disk.img')) {
+        $ans = [System.Windows.Forms.MessageBox]::Show(
+            'No virtual iPhone (Disk.img) yet.' + [Environment]::NewLine + [Environment]::NewLine +
+            'Yes  = open the guided iOS 27 VM maker' + [Environment]::NewLine +
+            'No   = browse for an existing Disk.img folder',
+            'Pocket-iOS',
+            [System.Windows.Forms.MessageBoxButtons]::YesNoCancel,
+            [System.Windows.Forms.MessageBoxIcon]::Question
+        )
+        if ($ans -eq 'Yes') { $script:action = 'CREATE_VM'; $f.Close(); return }
+        if ($ans -eq 'No') {
+            BrowseVm
+            if (-not (HasFile $tbVm.Text 'Disk.img')) { return }
+        } else { return }
+    }
+    $script:action = 'PLAY'
+    $f.Close()
+})
+
+# ---------- drag and drop on every control ----------
+$enterHandler = {
+    param($s, $e)
+    if ($e.Data.GetDataPresent([System.Windows.Forms.DataFormats]::FileDrop)) { $e.Effect = 'Copy' }
+}
+$dropHandler = {
+    param($s, $e)
+    $items = $e.Data.GetData([System.Windows.Forms.DataFormats]::FileDrop)
+    foreach ($p in $items) {
+        if (HasFile $p 'game_scarlett_master.exe') { $tbGame.Text = $p }
+        elseif (HasFile $p 'Disk.img') { $tbVm.Text = $p }
+        elseif ($p -like '*.ipa') { $script:droppedIpas += $p }
+    }
+    RefreshStatus
+}
+
+function EnableDrop($c) {
+    $c.AllowDrop = $true
+    $c.Add_DragEnter($enterHandler)
+    $c.Add_DragDrop($dropHandler)
+    foreach ($child in $c.Controls) { EnableDrop $child }
+}
+
+# ---------- update check poll ----------
+$script:ticks = 0
+$timer = New-Object System.Windows.Forms.Timer
+$timer.Interval = 700
+$timer.Add_Tick({
+    $script:ticks++
+    if (HasPath '__STATE__') {
+        $line = ''
+        try { $line = (Get-Content -LiteralPath '__STATE__' -TotalCount 1) } catch {}
+        if ($line -like 'AVAILABLE *') {
+            $updLabel.Text = 'Version ' + ($line -replace '^AVAILABLE ', '') + ' is ready. You have v__VER__.'
+            $updCard.Visible = $true
+            $timer.Stop()
+        } elseif ($line -like 'CURRENT *') {
+            $updLabel.Text = 'You have the newest version (v__VER__). Press Runtime to refresh the game files.'
+            $updLabel.ForeColor = $green
+            $updLabel.Size = New-Object System.Drawing.Size(412, 36)
+            $btnUpdate.Visible = $false
+            $updCard.BackColor = [System.Drawing.Color]::FromArgb(18, 22, 33)
+            $updCard.Visible = $true
+            $timer.Stop()
+        } elseif ($line -like 'OFFLINE*') {
+            $updCard.Visible = $true
+            $updLabel.Text = 'Update check skipped (offline). You can still play.'
+            $updLabel.ForeColor = $dim
+            $updLabel.Size = New-Object System.Drawing.Size(412, 36)
+            $btnUpdate.Visible = $false
+            $updCard.BackColor = [System.Drawing.Color]::FromArgb(18, 22, 33)
+            $timer.Stop()
+        }
+    } elseif ($script:ticks -gt 25) {
+        $updCard.Visible = $true
+        $updLabel.Text = 'Could not reach GitHub. You can still play.'
+        $updLabel.ForeColor = $dim
+        $updLabel.Size = New-Object System.Drawing.Size(412, 36)
+        $btnUpdate.Visible = $false
+        $updCard.BackColor = [System.Drawing.Color]::FromArgb(18, 22, 33)
+        $timer.Stop()
+    }
+})
+$timer.Start()
+
+EnableDrop $f
+
+[void]$f.ShowDialog()
+Write-Output ('ACTION=' + $script:action)
+Write-Output ('GAME_DIR=' + $tbGame.Text)
+Write-Output ('VPHONE_VM=' + $tbVm.Text)
+foreach ($ipa in $script:droppedIpas) { Write-Output ('DROP_IPA=' + $ipa) }

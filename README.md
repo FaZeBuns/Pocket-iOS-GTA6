@@ -1,8 +1,12 @@
+<p align="center">
+  <img src="assets/branding/logo.png" alt="Pocket-iOS logo" width="620" />
+</p>
+
 <h1 align="center">Pocket-iOS for GTA VI</h1>
 
 <p align="center">
   <a href="https://github.com/FaZeBuns/Pocket-iOS-GTA6/releases/latest/download/Pocket-iOS.exe.zip">
-    <img src="assets/download-button.svg" alt="Download Pocket-iOS v1.1.01 (.ZIP)" width="480" />
+    <img src="assets/download-button.svg" alt="Download Pocket-iOS v1.1.02 (.ZIP)" width="480" />
   </a>
 </p>
 
@@ -50,20 +54,22 @@
 
 ---
 
-## What's new in v1.1.01
+## What's new in v1.1.02
 
-**The launcher does the setup for you now.**
+**New look, and the launcher is now a step-by-step setup card.**
 
-- **Checklist window.** Every part shows `[ READY ]` or `[ MISS ]`: GTA VI folder, GTA VI runtime, iOS runtime, virtual iPhone, Python 3, queued apps.
-- **Drag & drop.** Drop `.ipa` files on the window, or on `Pocket-iOS.exe`. Drop a GTA VI folder or a `Disk.img` folder and the right box fills in.
-- **Auto-install.** Any new `.ipa` in the `IPA\` folder installs on the next launch, once per file.
-- **Update check and one-click update.** The launcher asks GitHub for the newest release and shows an amber **UPDATE POCKET-iOS NOW** button. It downloads the small launcher, swaps it and restarts.
-- **Runtime Files button.** Downloads the full 259 MB bundle into the same folder, for a new machine or a repaired install.
+- **Portrait setup window.** Four numbered steps — game folder, virtual iPhone, apps, Python — with a live status dot and a READY / MISSING word on every row. No flat panel of text boxes.
+- **Animated banner and live clock.** The window plays a looping neon banner, keeps the real time in the header, and pulses the status dot. The icon and the banner are drawn by `tools/make_branding.py`.
+- **New app icon.** `Pocket-iOS.exe` now carries a neon sunset iPhone icon and version info in Explorer and the taskbar.
+- **Drag & drop.** Drop `.ipa` files anywhere in the window, or on `Pocket-iOS.exe`. Drop a GTA VI folder or a `Disk.img` folder and that step fills in.
+- **Auto-install.** Any new `.ipa` in the `IPA\` folder installs on the next launch, once per file. Unsupported OpenGL ES 2.0 apps are named, not skipped in silence.
+- **Update check and one-click update.** The launcher asks GitHub for the newest release. An amber card appears with **UPDATE NOW**, which downloads the small launcher, swaps it and restarts.
+- **Runtime button.** Downloads the full 259 MB bundle to `%TEMP%`, unpacks it and copies `Pocket-iOS\*` into your folder, so a broken `bin\` is repaired.
 - **Setup Guide button.** Opens [docs/SETUP.md](docs/SETUP.md), written for a first-time user.
-- **Clear messages.** A missing part now tells you exactly what is missing instead of closing without a word.
 - **Self-healing folder.** The launcher writes `scripts\install_ipa.py`, `scripts\prewarm_pocket_ios.py` and `IPA\README.txt` if they are absent.
 - **Privacy check.** `python scripts/check_privacy.py` reports personal paths, secrets and forbidden assets in tracked files.
 - **License clarity.** [LICENSING.md](LICENSING.md) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) say which file is MIT and which is GPL-3.0-or-later.
+- **Make your own art.** Prompts for Gemini and an import tool: [docs/BRANDING.md](docs/BRANDING.md).
 
 ---
 
@@ -71,9 +77,9 @@
 
 1. **Download** `Pocket-iOS.exe.zip` with the green button, then extract it to a folder such as `C:\Pocket-iOS`. Keep the folders `bin\`, `vphone-runtime\`, `IPA\` and `scripts\` next to the exe.
 2. **Run `Pocket-iOS.exe`.** Pick the folder that contains **`game_scarlett_master.exe`**.
-3. **Press `Set Up iOS 27 VM`** once. The vphone window downloads the iOS firmware from Apple and creates your virtual iPhone. Then pick the folder with `Disk.img`.
-4. **Add apps.** Drag decrypted `.ipa` files onto the window, or drop them into `IPA\`. They install on the next launch.
-5. **Press `SETUP + PLAY POCKET-iOS`.** In game, press **`Up Arrow`** to take out the phone, then open the **`POCKET-iOS`** icon.
+3. **Make the virtual iPhone.** Click step 2 and press **...**, then **Yes**. The vphone window downloads the iOS firmware from Apple and creates your VM. Point step 2 at the folder with `Disk.img`.
+4. **Add apps.** Drag decrypted `.ipa` files onto the window, or press **+ IPA**. They install on the next launch.
+5. **Press `PLAY POCKET-iOS`.** In game, press **`Up Arrow`** to take out the phone, then open the **`POCKET-iOS`** icon.
 
 Full details, controls and fixes: **[docs/SETUP.md](docs/SETUP.md)**.
 
@@ -91,25 +97,21 @@ Full details, controls and fixes: **[docs/SETUP.md](docs/SETUP.md)**.
 
 ## The launcher
 
-One window, dark mode, no console.
+One portrait window, four steps, no console.
 
-| Control | What it does |
-|---|---|
-| **GTA VI game folder** | Folder with `game_scarlett_master.exe`. Auto-detected on common drives. |
-| **Virtual iPhone folder** | Folder with `Disk.img`. Auto-detected next to the exe, in your profile, or on the Desktop. |
-| **SETUP + PLAY POCKET-iOS** | Starts headless iOS 27 and GTA VI together, then saves iOS on exit |
-| **Install .IPA...** | File picker, then installs onto `Disk.img` |
-| **Open IPA Folder** | Opens `IPA\` in Explorer |
-| **Set Up iOS 27 VM** | Runs the guided vphone VM creator |
-| **Setup Guide** | Opens `docs/SETUP.md` |
-| **Check Updates** | Asks GitHub again |
-| **Runtime Files** | Downloads the full runtime bundle into this folder |
-| **Releases Page** | Opens the GitHub release page |
-| **UPDATE POCKET-iOS NOW** | Appears only when a newer release exists. Downloads and restarts. |
+| Step | What it checks | How to fill it |
+|---|---|---|
+| **1 GTA VI game folder** | `game_scarlett_master.exe` | Click the step, or drop the folder on the window. Auto-detected on common drives. |
+| **2 Virtual iPhone (Disk.img)** | Your iOS 27 VM | Click the step, drop the folder, or press PLAY and say Yes to the VM maker |
+| **3 Apps (.ipa)** | Files in `IPA\` | **+ IPA** picks files, or drop `.ipa` files on the window |
+| **4 Python 3** | `python --version` | Opens python.org if it is missing |
 
-If a newer **runtime** is out (not just the launcher), press **Runtime Files** after the launcher update. A failed download never deletes a working install.
+Below the steps: **Setup Guide**, **IPA Folder**, **Runtime**, **Updates**, **Releases**, an update card, and the blue **PLAY POCKET-iOS** button.
 
-The launcher only reads the public GitHub release list. It sends no account, token or personal data anywhere.
+- The status dot and the pill say how many steps are left.
+- The banner is an animated GIF, embedded in the exe.
+- If a newer **runtime** is out (not just the launcher), press **Runtime** after the update. A failed download never deletes a working install.
+- The launcher only reads the public GitHub release list. It sends no account, token or personal data anywhere.
 
 ---
 
@@ -185,7 +187,7 @@ The phone OS also carries a small native arcade. It is part of the runtime, not 
 ## Updates
 
 - The launcher checks GitHub on every start. A newer tag shows **UPDATE POCKET-iOS NOW**.
-- That button replaces only `Pocket-iOS.exe` (about 380 KB). It is fast and safe.
+- That button replaces only `Pocket-iOS.exe` (about 580 KB). It is fast and safe.
 - **Runtime Files** fetches the full bundle (`Pocket-iOS.exe.zip`, about 259 MB) and unpacks it over this folder.
 - Nothing downloads game files, Apple firmware, `Disk.img`, or `.ipa` files.
 
@@ -222,7 +224,14 @@ cargo build --release
 # target\release\Pocket-iOS.exe
 ```
 
-### 4. Check before you commit
+### 4. Draw the icon and banner (optional)
+```powershell
+python tools/make_branding.py
+python tools/import_icon.py my-own-icon.png
+```
+Prompts for Gemini and the file specs: [docs/BRANDING.md](docs/BRANDING.md).
+
+### 5. Check before you commit
 ```powershell
 python scripts/check_privacy.py
 python scripts/check_launcher_ps.py
@@ -268,3 +277,4 @@ Full list: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - **Runtime patches** in `src/` are **GPL-3.0-or-later**, because they link into LarpCity. A shared `larp.exe` is GPL-3.0-or-later too.
 - Which file is which: **[LICENSING.md](LICENSING.md)**. Full GPL text: [licenses/GPL-3.0-or-later.txt](licenses/GPL-3.0-or-later.txt).
 - **Never commit** game files, save data, `Disk.img`, Apple firmware, `.ipa` files, or logs with personal paths. Run `python scripts/check_privacy.py` first.
+- **Art:** the icon, logo and banner in `assets/branding/` are original art for this project under the MIT license. The wordmark uses **Bebas Neue** (SIL Open Font License, see `tools/fonts/OFL-BebasNeue.txt`). No Apple or Rockstar artwork is used.

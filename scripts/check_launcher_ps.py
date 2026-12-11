@@ -1,51 +1,48 @@
-"""Syntax-check the launcher's PowerShell GUI template.
+"""Syntax-check the launcher's PowerShell GUI.
 
-The launcher builds its window from the PS_TEMPLATE string in
-launcher/src/main.rs. This test fills the placeholders with sample paths and
-asks PowerShell to parse the result, so a typo fails here and not in front of
-a user.
+The launcher loads its window from launcher/src/gui.ps1 with include_str!, then
+fills in the __PLACEHOLDER__ tokens. This test fills them with sample values and
+asks PowerShell to parse the result, so a typo fails here and not in front of a
+user.
 
     python scripts/check_launcher_ps.py
 """
 
-import re
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-MAIN_RS = ROOT / "launcher" / "src" / "main.rs"
+GUI_PS1 = ROOT / "launcher" / "src" / "gui.ps1"
 
 SAMPLES = {
-    "__VER__": "1.1.01",
+    "__VER__": "1.1.02",
     "__GAME__": r"E:\Gamefiles\MyAssets",
-    "__VM__": r"C:\Users\sample\vphone-ios27",
+    "__VM__": r"C:\sample\vphone-ios27",
     "__ROOT__": r"C:\Pocket-iOS",
-    "__STATE__": r"C:\Users\sample\AppData\Local\Temp\pocket_ios_update_state.txt",
+    "__STATE__": r"C:\sample\AppData\Local\Temp\pocket_ios_update_state.txt",
+    "__PYOK__": "TRUE",
+    "__PYVER__": "3.12.10",
+    "__BANNER__": r"C:\sample\AppData\Local\Temp\pocket_ios_banner.gif",
+    "__EXE__": r"C:\Pocket-iOS\Pocket-iOS.exe",
     "__IPA_COUNT__": "0",
     "__DROPPED__": "0",
-    "__URL_SETUP__": "https://github.com/FaZeBuns/Pocket-iOS-GTA6/blob/main/docs/SETUP.md",
-    "__URL_IPA__": "https://github.com/FaZeBuns/Pocket-iOS-GTA6/blob/main/IPA/README.md",
-    "__URL_LARP__": "https://github.com/larpcity/larp/releases",
 }
 
 
-def template() -> str:
-    text = MAIN_RS.read_text(encoding="utf-8")
-    match = re.search(r'const PS_TEMPLATE: &str = r#"(.*?)"#;', text, re.S)
-    if not match:
-        print("FAIL: PS_TEMPLATE not found in launcher/src/main.rs")
-        sys.exit(1)
-    body = match.group(1)
+def main():
+    body = GUI_PS1.read_text(encoding="utf-8")
     for key, value in SAMPLES.items():
         body = body.replace(key, value)
-    return body
 
+    unused = [token for token in set(__import__("re").findall(r"__[A-Z]+__", body))]
+    if unused:
+        print("FAIL: tokens were not filled:", ", ".join(sorted(unused)))
+        sys.exit(1)
 
-def main():
-    ps = template()
-    tmp = Path(__import__("tempfile").gettempdir()) / "pocket_ios_gui_check.ps1"
-    tmp.write_text(ps, encoding="utf-8")
+    tmp = Path(tempfile.gettempdir()) / "pocket_ios_gui_check.ps1"
+    tmp.write_text(body, encoding="utf-8")
     cmd = [
         "powershell",
         "-NoProfile",

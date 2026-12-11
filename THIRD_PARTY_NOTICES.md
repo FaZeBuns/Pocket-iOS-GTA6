@@ -12,6 +12,7 @@ Pocket-iOS builds on these projects. Their licences apply to their code. See [LI
 | [atomsprout/metal2vulkan](https://github.com/atomsprout/metal2vulkan) → [steelbrain/metal2vulkan](https://github.com/steelbrain/metal2vulkan) | steelbrain, YahiaAngelo, atomsprout | GPL-2.0-or-later or LGPL-3.0-or-later | Metal to Vulkan translation |
 | [vphone-linux](https://github.com/YahiaAngelo/vphone-linux) | YahiaAngelo | MIT for its scripts | VM tooling |
 | [vphone-cli](https://github.com/Lakr233/vphone-cli) | Lakr233 | See upstream | VM tooling |
+| [Bebas Neue](https://github.com/dharmatype/Bebas-Neue) (`tools/fonts/`) | Dharma Type | SIL Open Font License 1.1 | Launcher and banner wordmark |
 | NVIDIA DLSS (`bin/dlss/`) | NVIDIA | NVIDIA RTX SDK licence | Optional upscaling |
 | AMD FidelityFX (`bin/fsr/`) | AMD | MIT-style FidelityFX licence | Optional upscaling |
 
