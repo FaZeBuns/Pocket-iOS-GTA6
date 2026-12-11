@@ -100,8 +100,8 @@ fn quick_detect(root: &Path, cfg: &mut HashMap<String, String>) {
     if !cfg.get("VPHONE_VM").is_some_and(|d| Path::new(d).join("Disk.img").is_file()) {
         let mut vm_cands = vec![root.join("vphone-ios27"), parent.join("vphone-ios27")];
         if let Some(ref u) = up {
-            vm_cands.push(u.join("Desktop").join("gta6phone").join("vphone-ios27"));
             vm_cands.push(u.join("vphone-ios27"));
+            vm_cands.push(u.join("Desktop").join("vphone-ios27"));
         }
         if let Some(ref l) = la {
             vm_cands.push(l.join("vphone-windows").join("vm-ios27"));
