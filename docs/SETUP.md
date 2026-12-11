@@ -69,6 +69,12 @@ PLAY also asks before it installs waiting apps, so it never looks frozen.
 
 The launcher boots iOS in the background, installs the app, and shuts iOS down so the change is saved to `Disk.img`.
 
+### Reinstall or remove an app
+
+- **Reinstall one app:** drop its `.ipa` on the launcher window again, or run `IPA\Install-IPA.bat` and pick the file. A reinstall fixes an app that stopped opening. Your worlds and saves stay.
+- **Remove an app:** run `IPA\Uninstall-IPA.bat` while Pocket-iOS runs. It shows a numbered list of your apps. Type the number and press `y`. The app and its data (worlds, saves, logins) are deleted from `Disk.img`.
+- You can also run it with a name: `Uninstall-IPA.bat --name minecraft --yes`.
+
 ---
 
 ## 6. Play
@@ -115,7 +121,8 @@ The launcher boots iOS in the background, installs the app, and shuts iOS down s
 | Step 4 says MISSING | Install Python 3, tick **Add python.exe to PATH**, then start the launcher again |
 | PLAY does nothing | Wait for the install panel, or press **Skip rest**. The log is `pocket-ios.log` next to the exe. |
 | App Store or Apple ID does not work | It cannot work on a virtual iPhone. Use decrypted `.ipa` files |
-| App installs but will not open | The app needs the App Store or hardware security. Try another app |
+| App installs but will not open | Reinstall the `.ipa` (drop it on the launcher again). If it still fails, remove it with `IPA\Uninstall-IPA.bat`, then install it again |
+| Need to free space on the virtual iPhone | Run `IPA\Uninstall-IPA.bat` and remove apps you do not use |
 | No iOS picture on the phone | Start the game through the launcher, not through `larp.exe` alone |
 | Phone icon missing in game | Update the game runtime with `Runtime Files` |
 | Windows SmartScreen warns | The launcher is unsigned. Choose **More info** then **Run anyway** |

@@ -25,6 +25,8 @@ const VPHONE_RELEASES: &str = "https://github.com/atomsprout/vphone-windows/rele
 // Fallback copies of the helper scripts, so a launcher-only download still works.
 const INSTALL_PY: &str = include_str!("../../scripts/install_ipa.py");
 const PREWARM_PY: &str = include_str!("../../scripts/prewarm_pocket_ios.py");
+const UNINSTALL_PY: &str = include_str!("../../scripts/uninstall_ipa.py");
+const UNINSTALL_BAT: &str = include_str!("../../IPA/Uninstall-IPA.bat");
 const BANNER_GIF: &[u8] = include_bytes!("../assets/banner.gif");
 
 fn exe_dir() -> PathBuf {
@@ -588,12 +590,19 @@ fn ensure_layout(root: &Path) {
     for (name, body) in [
         ("install_ipa.py", INSTALL_PY),
         ("prewarm_pocket_ios.py", PREWARM_PY),
+        ("uninstall_ipa.py", UNINSTALL_PY),
     ] {
         let path = scripts.join(name);
         let current = fs::read_to_string(&path).unwrap_or_default();
         if current != body {
             let _ = fs::write(&path, body);
         }
+    }
+    // The remove-app button lives in the IPA folder next to Install-IPA.bat.
+    let uninstall_bat = ipa_dir.join("Uninstall-IPA.bat");
+    let current = fs::read_to_string(&uninstall_bat).unwrap_or_default();
+    if current != UNINSTALL_BAT {
+        let _ = fs::write(&uninstall_bat, UNINSTALL_BAT);
     }
 }
 

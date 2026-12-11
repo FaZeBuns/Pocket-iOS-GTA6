@@ -63,6 +63,12 @@
 - **The shared GTA VI story save.** The launcher now gives `larp.exe` a data folder and copies your BunsMod save (`%LOCALAPPDATA%\darner\data\7952987A`) into it on the first run, like the old `.bat` did. GTA VI no longer starts a new story.
 - **The log tells you which save it used.** `pocket-ios.log` has `play: phone save=...` and `play: story data=...`.
 
+**Reinstall and remove apps.**
+
+- **Remove an app.** Double-click `IPA\Uninstall-IPA.bat` while Pocket-iOS runs. It shows a numbered list of your apps, and you type the number and `y`. The app and its data (worlds, saves, logins) are deleted from `Disk.img`. Or run `Uninstall-IPA.bat --name minecraft --yes`.
+- **Install it again.** After a removal the app is no longer in `.pocket_ios_installed_ipas.txt`, so PLAY installs it again from the IPA folder.
+- **A reinstall fixes an app that stopped opening.** Drop the same `.ipa` on the launcher window again. This replaces the app files and keeps your worlds. Minecraft opened again after this.
+
 ## What's new in v1.1.04
 
 **You can now see the app installs.**
