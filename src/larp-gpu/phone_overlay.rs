@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Pocket-iOS change for LarpCity (larpcity/larp, GPL-3.0-or-later). See LICENSING.md.
 //! Real 3D GTA VI Smartphone Screen RT Controller, GPU Ring Detector & Mid-Frame Injector.
 //!
 //! Renders **exclusively** onto GTA VI's real 3D in-hand smartphone render target

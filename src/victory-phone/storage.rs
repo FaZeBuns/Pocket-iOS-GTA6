@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Pocket-iOS change for LarpCity (larpcity/larp, GPL-3.0-or-later). See LICENSING.md.
 //! Persistent save data for Vice Play Phone Arcade (high scores, levels, settings).
 
 use std::path::PathBuf;

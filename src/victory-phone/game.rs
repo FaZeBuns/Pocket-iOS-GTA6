@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Pocket-iOS change for LarpCity (larpcity/larp, GPL-3.0-or-later). See LICENSING.md.
 //! Extensible Phone Game Cartridge API for Vice Play Library.
 //!
 //! Every custom game in the GTA VI Phone Arcade implements `PhoneGame` so new

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Pocket-iOS change for LarpCity (larpcity/larp, GPL-3.0-or-later). See LICENSING.md.
 //! GTA VI player position -> virtual iOS 27 CoreLocation bridge.
 //!
 //! Reads the player's live world position (`victory_mods::phone_bridge::player_pos`)

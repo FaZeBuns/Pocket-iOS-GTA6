@@ -1,6 +1,7 @@
 # User-local configuration & saves
 pocket-ios.config.ini
 *.toml
+!rust-toolchain.toml
 *.log
 logs/
 data/
@@ -22,3 +23,14 @@ vphone-runtime/
 __pycache__/
 *.pyc
 launcher/target/
+Pocket-iOS.exe.zip
+
+# Launcher runtime files (made on the user's PC)
+pocket-ios-update.cmd
+pocket-ios-runtime-download.cmd
+Pocket-iOS.new.exe
+.pocket_ios_installed_ipas.txt
+IPA/*.ipa
+IPA/README.txt
+IPA/*.txt
+!IPA/README.md

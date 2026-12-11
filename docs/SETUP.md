@@ -1,0 +1,130 @@
+# Pocket-iOS — Setup Guide (first time)
+
+This guide is for a new user. Follow the steps in order. You do not need Rust, Git or Visual Studio.
+
+---
+
+## 1. What you need
+
+| Item | Why |
+|---|---|
+| Windows 10 (19041+) or Windows 11, x64 | Runs GTA VI and the virtual iPhone |
+| A Direct3D 12 GPU with Shader Model 6.6 | Renders GTA VI and the iOS screen |
+| Your **own** GTA VI Xbox Series files (`game_scarlett_master.exe`) | The game itself |
+| Python 3 (tick **Add python.exe to PATH** when you install it) | Installs `.ipa` apps |
+| About 20 GB free disk space | iOS 27 VM, IPAs and shader cache |
+| Internet (first setup only) | Apple iOS firmware download and updates |
+
+Pocket-iOS does **not** include GTA VI, Apple firmware, iOS disk images or `.ipa` files. You supply your own.
+
+---
+
+## 2. Download and extract
+
+1. Download **`Pocket-iOS.exe.zip`** (about 260 MB) from [Releases](https://github.com/FaZeBuns/Pocket-iOS-GTA6/releases/latest).
+2. Extract it. You get one folder, for example `C:\Pocket-iOS`.
+3. Keep these folders together. `Pocket-iOS.exe` needs them:
+   - `bin\` — GTA VI runtime (`larp.exe`, DirectX 12 DLLs, shaders)
+   - `vphone-runtime\` — the iOS 27 machine (`qemu-system-aarch64.exe`, scripts)
+   - `IPA\` — your app installer folder
+   - `scripts\` — helper scripts (the launcher writes them if they are missing)
+
+---
+
+## 3. First launch
+
+1. Double-click **`Pocket-iOS.exe`**.
+2. The window shows a checklist. Green `[ READY ]` means that part is found.
+3. In **GTA VI game folder**, use **Browse...** and pick the folder that directly contains `game_scarlett_master.exe`.
+4. If the launcher finds your install by itself, the row is already filled.
+
+---
+
+## 4. Make the virtual iPhone (one time)
+
+1. Press **`Set Up iOS 27 VM`**.
+2. The vphone window opens. Follow it:
+   - Let it download the iOS firmware from Apple (several GB).
+   - Create the VM.
+   - Wait until the VM finishes. Close the window.
+3. Back in the launcher, press **Browse...** on **Virtual iPhone folder** and pick the folder that contains `Disk.img`.
+   - The launcher also finds a folder named `vphone-ios27` next to the exe by itself.
+4. The row `Virtual iPhone (Disk.img)` turns green.
+
+---
+
+## 5. Add apps and games (`.ipa`)
+
+Virtual iOS cannot sign in to the App Store. Use **decrypted `.ipa`** files that you own.
+
+Three ways, all work:
+
+- **Drag** one or more `.ipa` files onto the **`Pocket-iOS.exe`** file icon.
+- **Drag** them onto the launcher window, then press **`Install .IPA...`** — or drop them into the `IPA\` folder and press **`SETUP && PLAY`**: every new `.ipa` installs on launch.
+- Press **`Install .IPA...`** and pick the files.
+
+The launcher boots iOS in the background, installs the app, and shuts iOS down so the change is saved to `Disk.img`.
+
+---
+
+## 6. Play
+
+1. Press **`SETUP && PLAY POCKET-iOS`**.
+2. Wait for GTA VI to load. Headless iOS 27 boots at the same time; you see no extra window.
+3. In game, press **`Up Arrow`** (or `B`, or D-Pad Up) to take out the phone.
+4. Move to the **`POCKET-iOS`** icon (row 4) and press **`A`** or **`Space`**.
+5. Tap and drag with the mouse on the phone glass.
+
+### Controls
+
+| Input | Action |
+|---|---|
+| `Up Arrow` / `B` / D-Pad Up | Take out / put away the phone |
+| Mouse click, drag | Tap and swipe on the iOS screen |
+| Mouse wheel | Pinch zoom in Maps, Photos, Safari |
+| `A`–`Z`, `0`–`9`, `Space`, `Enter` | Type in iOS apps |
+| Arrow keys | Swipe in games |
+| `\` | Free-look mode (walk and look while you hold the phone) |
+| `F9` | Take a photo into iOS Photos |
+| `F11` | Record a video into iOS Photos |
+| Right-click / controller X | iOS Home button |
+| `Esc` / controller B | Leave Pocket-iOS |
+
+---
+
+## 7. Updates
+
+- The launcher asks GitHub for the newest release on every start.
+- If a newer version exists, an amber **`UPDATE POCKET-iOS NOW`** button appears. Press it. It downloads the small launcher, swaps it and restarts.
+- **`Runtime Files`** downloads the full 260 MB bundle into the same folder. Use it after a big runtime update, or if `bin\larp.exe` is missing.
+- **`Check Updates`** asks GitHub again.
+- `Releases Page` opens the download page in your browser.
+
+---
+
+## 8. Problems
+
+| Symptom | Fix |
+|---|---|
+| `[ MISS ] GTA VI runtime` | Run `Runtime Files`, or re-extract `Pocket-iOS.exe.zip` into the same folder |
+| `[ MISS ] Virtual iPhone` | Do step 4, or Browse... to the folder with `Disk.img` |
+| `[ MISS ] Python 3` | Install Python 3, tick **Add python.exe to PATH**, then start the launcher again |
+| App Store or Apple ID does not work | It cannot work on a virtual iPhone. Use decrypted `.ipa` files |
+| App installs but will not open | The app needs the App Store or hardware security. Try another app |
+| No iOS picture on the phone | Start the game through the launcher, not through `larp.exe` alone |
+| Phone icon missing in game | Update the game runtime with `Runtime Files` |
+| Windows SmartScreen warns | The launcher is unsigned. Choose **More info** then **Run anyway** |
+| Launcher says the VM is busy | Close GTA VI first, then install apps |
+
+---
+
+## 9. Where things are stored
+
+| Path | What |
+|---|---|
+| `pocket-ios.config.ini` | Your folder paths (made by the launcher) |
+| `IPA\` | Your `.ipa` files (never uploaded) |
+| Your VM folder | `Disk.img` = the virtual iPhone. All iOS data lives here |
+| VM folder `.pocket_ios_installed_ipas.txt` | List of apps that were already installed |
+
+Nothing leaves your PC. The launcher only reads the public GitHub release list.

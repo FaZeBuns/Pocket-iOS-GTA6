@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Pocket-iOS change for LarpCity (larpcity/larp, GPL-3.0-or-later). See LICENSING.md.
 //! Vice Play — GTA VI In-Game Phone Arcade OS Shell & Smartphone Frame Renderer.
 //!
 //! Renders either:

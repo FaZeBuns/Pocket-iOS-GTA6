@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Pocket-iOS change for LarpCity (larpcity/larp, GPL-3.0-or-later). See LICENSING.md.
 //! Live GTA VI World -> Virtual iOS 27 Camera (vsock port 1338) bridge.
 //!
 //! When Pocket-iOS is open on GTA VI's 3D smartphone, captures a clean,

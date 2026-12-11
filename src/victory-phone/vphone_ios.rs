@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Pocket-iOS change for LarpCity (larpcity/larp, GPL-3.0-or-later). See LICENSING.md.
 //! Native Zero-Window Virtual iOS 27 (`vphone-windows` + `REIMS_VGPU_SHM`) bridge
 //! for GTA VI's real 3D in-hand smartphone.
 //!

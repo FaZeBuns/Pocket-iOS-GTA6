@@ -2,7 +2,7 @@
 
 <p align="center">
   <a href="https://github.com/FaZeBuns/Pocket-iOS-GTA6/releases/latest/download/Pocket-iOS.exe.zip">
-    <img src="assets/download-button.svg" alt="Download Pocket-iOS v1.1.0 (.ZIP)" width="480" />
+    <img src="assets/download-button.svg" alt="Download Pocket-iOS v1.1.01 (.ZIP)" width="480" />
   </a>
 </p>
 
@@ -13,6 +13,10 @@
   &nbsp;
   <a href="https://github.com/atomsprout/vphone-windows">
     <img src="https://img.shields.io/badge/vphone--windows%20(atomsprout)-181717?style=for-the-badge&logo=github&logoColor=white" alt="vphone-windows GitHub" height="36" />
+  </a>
+  &nbsp;
+  <a href="docs/SETUP.md">
+    <img src="https://img.shields.io/badge/Setup%20Guide-34c759?style=for-the-badge&logo=bookstack&logoColor=white" alt="Setup Guide" height="36" />
   </a>
   &nbsp;
   <a href="IPA/README.md">
@@ -27,6 +31,8 @@
 <p align="center">
   Run <strong>real virtual iOS 27</strong> directly on <strong>GTA VI's real 3D in-hand smartphone</strong> — with <strong>zero second desktop windows, zero AirPlay, and zero window-capture hacks</strong>.
 </p>
+
+> **New here?** Read **[docs/SETUP.md](docs/SETUP.md)**. It takes you from a fresh download to your first in-game iPhone tap in seven short steps.
 
 <table align="center">
   <tr>
@@ -44,7 +50,70 @@
 
 ---
 
-## Highlights (v1.1.0)
+## What's new in v1.1.01
+
+**The launcher does the setup for you now.**
+
+- **Checklist window.** Every part shows `[ READY ]` or `[ MISS ]`: GTA VI folder, GTA VI runtime, iOS runtime, virtual iPhone, Python 3, queued apps.
+- **Drag & drop.** Drop `.ipa` files on the window, or on `Pocket-iOS.exe`. Drop a GTA VI folder or a `Disk.img` folder and the right box fills in.
+- **Auto-install.** Any new `.ipa` in the `IPA\` folder installs on the next launch, once per file.
+- **Update check and one-click update.** The launcher asks GitHub for the newest release and shows an amber **UPDATE POCKET-iOS NOW** button. It downloads the small launcher, swaps it and restarts.
+- **Runtime Files button.** Downloads the full 259 MB bundle into the same folder, for a new machine or a repaired install.
+- **Setup Guide button.** Opens [docs/SETUP.md](docs/SETUP.md), written for a first-time user.
+- **Clear messages.** A missing part now tells you exactly what is missing instead of closing without a word.
+- **Self-healing folder.** The launcher writes `scripts\install_ipa.py`, `scripts\prewarm_pocket_ios.py` and `IPA\README.txt` if they are absent.
+- **Privacy check.** `python scripts/check_privacy.py` reports personal paths, secrets and forbidden assets in tracked files.
+- **License clarity.** [LICENSING.md](LICENSING.md) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) say which file is MIT and which is GPL-3.0-or-later.
+
+---
+
+## Quick Start (from zero)
+
+1. **Download** `Pocket-iOS.exe.zip` with the green button, then extract it to a folder such as `C:\Pocket-iOS`. Keep the folders `bin\`, `vphone-runtime\`, `IPA\` and `scripts\` next to the exe.
+2. **Run `Pocket-iOS.exe`.** Pick the folder that contains **`game_scarlett_master.exe`**.
+3. **Press `Set Up iOS 27 VM`** once. The vphone window downloads the iOS firmware from Apple and creates your virtual iPhone. Then pick the folder with `Disk.img`.
+4. **Add apps.** Drag decrypted `.ipa` files onto the window, or drop them into `IPA\`. They install on the next launch.
+5. **Press `SETUP + PLAY POCKET-iOS`.** In game, press **`Up Arrow`** to take out the phone, then open the **`POCKET-iOS`** icon.
+
+Full details, controls and fixes: **[docs/SETUP.md](docs/SETUP.md)**.
+
+### Prerequisites
+
+| Need | Detail |
+|---|---|
+| Windows 10 (19041+) / 11, x64 | With a Direct3D 12 GPU (Shader Model 6.6) |
+| Your own GTA VI Xbox Series files | `game_scarlett_master.exe` in the folder you pick |
+| Virtual iPhone VM (`Disk.img`) | Made once by the built-in vphone VM creator |
+| Python 3 on PATH | For `.ipa` installs |
+| ~20 GB free space | VM, apps, shader cache |
+
+---
+
+## The launcher
+
+One window, dark mode, no console.
+
+| Control | What it does |
+|---|---|
+| **GTA VI game folder** | Folder with `game_scarlett_master.exe`. Auto-detected on common drives. |
+| **Virtual iPhone folder** | Folder with `Disk.img`. Auto-detected next to the exe, in your profile, or on the Desktop. |
+| **SETUP + PLAY POCKET-iOS** | Starts headless iOS 27 and GTA VI together, then saves iOS on exit |
+| **Install .IPA...** | File picker, then installs onto `Disk.img` |
+| **Open IPA Folder** | Opens `IPA\` in Explorer |
+| **Set Up iOS 27 VM** | Runs the guided vphone VM creator |
+| **Setup Guide** | Opens `docs/SETUP.md` |
+| **Check Updates** | Asks GitHub again |
+| **Runtime Files** | Downloads the full runtime bundle into this folder |
+| **Releases Page** | Opens the GitHub release page |
+| **UPDATE POCKET-iOS NOW** | Appears only when a newer release exists. Downloads and restarts. |
+
+If a newer **runtime** is out (not just the launcher), press **Runtime Files** after the launcher update. A failed download never deletes a working install.
+
+The launcher only reads the public GitHub release list. It sends no account, token or personal data anywhere.
+
+---
+
+## Highlights (v1.1.x runtime)
 
 - **100% In-Game 3D Phone Rendering:** A custom headless Vulkan presenter (`REIMS_VGPU_SHM=1`) inside `reims-vgpu` writes 60 FPS BGRA frames straight into Windows Named Shared Memory (`Local\GTA6_VPhone_FB`), and GTA VI's D3D12 phone render target (`512×1024`) composites it directly onto Jason/Lucia's 3D smartphone glass.
 - **Live GTA VI → iOS 27 Camera (`F9` Photo / `F11` Video):** Streams GTA VI's real native Camera viewfinder (both Rear & Front Selfie!) into iOS 27's virtual camera (`vsock` 1338) and saves real photos & 1280×720 H.264 `.MOV` videos directly into iOS 27's **Photos.app** Camera Roll — with a synced white shutter flash (`F9`) and pulsing red recording dot (`F11`).
@@ -53,7 +122,7 @@
 - **Duplex iOS Audio + Microphone:** Full `virtio-sound-pci` playback & mic input (`streams=2`) for iOS videos, games, and voice/camera apps.
 - **Latest LarpCity v1.3.1+ & Leonida Buns Menu 0.5.6:** Built on latest `larpcity/larp` `main` (100+ upstream fixes + updated `shader-replace` shaders) and Leonida Buns Menu 0.5.6 (smooth no-clip ramps, ballistic coast, 3s-hang fix).
 - **Zero-Latency Shared-Memory Input & Auto 3D Landscape Rotation:** Lock-free ring buffer (`Local\GTA6_VPhone_Input`) feeds direct mouse taps/drags, multi-touch pinch zoom, full USB HID keyboard typing (`A–Z`, `0–9`, `Space`, `Backspace`, `Enter`, punctuation), and Arrow-key game swipes straight into QEMU. Automatically rotates GTA VI's 3D smartphone 90° for landscape iOS apps.
-- **Persistent iPhone Storage & Drag-and-Drop IPA Sideloading:** Runs directly off your persistent APFS `Disk.img` (cleanly flushed on exit) — drag any decrypted `.ipa` file onto `Pocket-iOS.exe` or `IPA\Install-IPA.bat`.
+- **Persistent iPhone Storage & Drag-and-Drop IPA Sideloading:** Runs directly off your persistent APFS `Disk.img` (cleanly flushed on exit) — drag any decrypted `.ipa` file onto `Pocket-iOS.exe`, onto the launcher window, or into `IPA\`.
 
 ---
 
@@ -65,24 +134,6 @@ flowchart LR
     LARP -->|"Mouse Touch + USB HID Keys\nLocal\\GTA6_VPhone_Input"| QEMU
     LARP <-->|"vphoned RPC (127.0.0.1:4456)\nUnlock • Home • Orientation"| QEMU
 ```
-
----
-
-## Quick Start (1-Click `Pocket-iOS.exe` — Drag & Drop)
-
-1. Download **`Pocket-iOS.exe.zip`** using the green button above (or from the [Releases](https://github.com/FaZeBuns/Pocket-iOS-GTA6/releases) tab) and extract it.
-   - *(Optional)* Drop any decrypted `.ipa` apps or games into the **`IPA/`** folder next to `Pocket-iOS.exe` — **`Pocket-iOS.exe` automatically checks `IPA/` on every launch** and installs any newly added `.ipa` files for you!
-2. **Drag your GTA VI folder** (`game_scarlett_master.exe`) and **your virtual iOS 27 VM folder** (`Disk.img`) onto **`Pocket-iOS.exe`** — or just double-click **`Pocket-iOS.exe`** and pick them once in the Windows folder picker!
-3. On first launch, **`Pocket-iOS.exe` automatically**:
-   - Preloads every `.ipa` in **`IPA/`** onto your persistent `Disk.img` (automatically applying the Battle Cats `SIGBUS` fix and PvZ2 `99.9.9` update-popup bypass!).
-   - Pre-boots headless iOS 27 (`REIMS_VGPU_SHM=1`, zero desktop windows), syncs the clock, enables AssistiveTouch, and unlocks to the iOS Home Screen while GTA VI loads.
-   - Launches GTA VI and cleanly shuts down & flushes `Disk.img` when you exit!
-4. To add more games anytime, just **drag any `.ipa` file onto `Pocket-iOS.exe`** or **`IPA\Install-IPA.bat`** (see [IPA/README.md](IPA/README.md)).
-
-### Prerequisites
-1. **GTA VI Xbox Series build** (`game_scarlett_master.exe`) running via **[LarpCity (`larpcity/larp`)](https://github.com/larpcity/larp)**
-2. **Virtual iOS 27 VM** built with **[`atomsprout/vphone-windows`](https://github.com/atomsprout/vphone-windows)** (your VM folder containing `Disk.img`, `nvram.bin`, `ecid`, `config.plist`)
-3. **Python 3** installed on Windows (for `vphoned.py` and background pre-warming)
 
 ---
 
@@ -101,6 +152,42 @@ flowchart LR
 | **F11** *(in GTA VI native Camera)* | Start / Stop real H.264 `.MOV` video → iOS 27 **Photos.app** (pulsing red dot) |
 | **Right-Click / Home Key / Controller X** | Native iOS Home button (exit current iOS app) |
 | **Esc / Controller B** | Exit Pocket-iOS back to GTA VI's native phone home |
+
+---
+
+## Included Game Section (Vice Play runtime)
+
+The phone OS also carries a small native arcade. It is part of the runtime, not the launcher.
+
+1. **Geometry Dash**
+   - 240 Hz fixed-timestep Cube & Ship physics (jump buffering, coyote forgiveness, hold-to-auto-jump)
+   - Jump Pads, mid-air Jump Orbs, Ship & Cube Portals, Gravity Flip Portals, Speed Portals, and spinning Sawblades
+   - **3 handcrafted levels**: *Stereo Pulse* (Normal, 128 BPM), *Vice Sunset* (Hard, 138 BPM), and *Leonida Dash* (Insane, 148 BPM)
+   - **Practice Mode** with automatic & manual glowing emerald checkpoints (`Z` / `X` / Controller `X`)
+   - **4 selectable Cube skins** + BPM-synced procedural synthwave/EDM music & SFX
+2. **Flappy Bird**
+   - Classic gravity, flap impulse, pitch rotation, 3-frame animated wing flap, and fair pipe hitboxes
+   - **3 themes**: *Classic Day*, *Vice Sunset* (GTA VI Miami), and *Miami Night*
+   - **3 bird skins**: *Classic Gold*, *Vice Flamingo*, and *Cyber Cyan*
+   - Scoreboard card with **Bronze (10+) / Silver (20+) / Gold (30+) / Platinum (40+)** medals & persistent high score
+3. **Subway Surf** (`SS_Hacked_By_Buns` v3.65.1)
+   - Authentic real IPA assets: the real **Buns app icon** and **Buns logo**, 8 characters (*Jake, Tricky, Fresh, Yutani, Frank, Ella, King, Rabbit*) and 8 boards — all unlocked
+   - **Real 3D port** through a true perspective chase camera with a real depth buffer: Jake's body and head, subway cars and wagons, the low barrier, the roll-under gate, the launch ramp, station gates and standard-gauge track
+   - Real gameplay: 3 railroad tracks, lane swipes, jump/roll, ramp → train-roof runs, tall trains, low wagons, roll-under arches, roadblocks, spinning 3D coins, billboarded powerup pickups, and a hoverboard under Jake while boarding
+   - Hoverboards that absorb one crash, **Buns Mod Menu** with **God Mode**, **Infinite Boards**, **Jetpack Forever**, **999,999,999 Coin Jackpot**, **Speedhack**, and **Sound FX**
+   - Persistent best score, distance, wallet, runs, equipped character & board, with a **RUN OVER** results card
+
+## iPhone Duo (Night Sky black) — Replaces the In-Game Phone
+- Display mode **IPHONE DUO** (Settings → 3D PHONE DISPLAY, or `ALT`/`Z`/`X` to cycle) **replaces GTA VI's real 3D phone body mesh**: the host finds the screen-glass draw and suppresses the other draws sharing its vertex buffer — the silver bezel, speaker slot and home button — so the in-hand phone is the Night Sky Duo front: thick black frame, Dynamic Island, dunes wallpaper. The native home screen gets the same frame via the home-composite shader. Log lines `phone_rt: screen draw found` / `suppressed GTA VI phone body draw` confirm it fired.
+
+---
+
+## Updates
+
+- The launcher checks GitHub on every start. A newer tag shows **UPDATE POCKET-iOS NOW**.
+- That button replaces only `Pocket-iOS.exe` (about 380 KB). It is fast and safe.
+- **Runtime Files** fetches the full bundle (`Pocket-iOS.exe.zip`, about 259 MB) and unpacks it over this folder.
+- Nothing downloads game files, Apple firmware, `Disk.img`, or `.ipa` files.
 
 ---
 
@@ -128,21 +215,56 @@ Then build:
 cargo build --release -p larp
 ```
 
+### 3. Build the launcher
+```powershell
+cd launcher
+cargo build --release
+# target\release\Pocket-iOS.exe
+```
+
+### 4. Check before you commit
+```powershell
+python scripts/check_privacy.py
+python scripts/check_launcher_ps.py
+cargo test --release --manifest-path launcher/Cargo.toml
+```
+
 ---
 
 ## Compatibility Notes
 - **Works great:** Safari (live internet over QEMU slirp), Apple Maps & Weather (live GTA VI GPS), Camera & Photos (live GTA VI `F9`/`F11` capture), Settings, AssistiveTouch, and decrypted Metal / Unity / UIKit apps & games (**Flappy Bird**, **X / Twitter**, **Minecraft**, **Subway Surfers**, **Bloons TD 6**, **Plants vs. Zombies 2**, **The Battle Cats**, **Crossy Road**, **Temple Run 2**, **Vampire Survivors**, etc.).
 - **Upstream `vphone` limitations:**
-  - **App Store / Apple ID / iMessage** cannot connect on virtual iOS (requires physical Secure Enclave / FairPlay hardware attestation). Use `Install-IPA.bat` to sideload decrypted `.ipa` files.
+  - **App Store / Apple ID / iMessage** cannot connect on virtual iOS (requires physical Secure Enclave / FairPlay hardware attestation). Use the launcher or `IPA\Install-IPA.bat` to sideload decrypted `.ipa` files.
   - **Legacy OpenGL ES 2.0-only games** (e.g., Geometry Dash, Jetpack Joyride) fail `EAGLContext` creation because Apple's paravirtualized GPU (`AppleParavirtGPU`) is Metal-only.
 
 ---
 
+## Troubleshooting
+
+| Symptom | Fix |
+|---|---|
+| `[ MISS ] GTA VI runtime` | Press **Runtime Files**, or extract `Pocket-iOS.exe.zip` into the same folder |
+| `[ MISS ] Virtual iPhone` | Press **Set Up iOS 27 VM**, then browse to the folder with `Disk.img` |
+| `[ MISS ] Python 3` | Install Python 3 and tick **Add python.exe to PATH** |
+| SmartScreen warning | The launcher is unsigned. Choose **More info** → **Run anyway** |
+| Update check fails | You can still play. Press **Releases Page** to update by hand |
+| App installs but does not open | The app needs the App Store or hardware security. Try another app |
+
+More fixes: [docs/SETUP.md](docs/SETUP.md).
+
+---
+
 ## Credits & Upstream Projects
-- **[atomsprout/vphone-windows](https://github.com/atomsprout/vphone-windows)** — Windows virtual iOS 27 runtime (`qemu-vphone`, `reims-vgpu`, `metal2vulkan`)
-- **[larpcity/larp](https://github.com/larpcity/larp)** — Xbox Series compatibility runtime for GTA VI
-- **[FaZeBuns/Leonida-Buns-Menu](https://github.com/FaZeBuns/Leonida-Buns-Menu)** — Leonida Buns Mod Menu
+- **[atomsprout/vphone-windows](https://github.com/atomsprout/vphone-windows)** — Windows virtual iOS 27 runtime (`qemu-vphone`, `reims-vgpu`, `metal2vulkan`) — MIT for its shell and scripts
+- **[larpcity/larp](https://github.com/larpcity/larp)** — Xbox Series compatibility runtime for GTA VI — GPL-3.0-or-later
+- **[FaZeBuns/Leonida-Buns-Menu](https://github.com/FaZeBuns/Leonida-Buns-Menu)** — Leonida Buns Mod Menu — GPL-3.0-or-later
+
+Full list: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Legal
-- **No Apple firmware, no iOS disk images, no GTA VI assets, and no `.ipa` files are included in this repository.** Users supply their own legally obtained files.
-- Original code in this repository is licensed under the **MIT License** (see [LICENSE](LICENSE)). Changes in upstream forks keep their respective licenses.
+
+- **No Apple firmware, no iOS disk images, no GTA VI assets, and no `.ipa` files are included in this repository or its downloads.** You supply your own legally obtained files.
+- **Pocket-iOS tools** (`launcher/`, `scripts/`, `docs/`, artwork) are **MIT licensed** — see [LICENSE](LICENSE).
+- **Runtime patches** in `src/` are **GPL-3.0-or-later**, because they link into LarpCity. A shared `larp.exe` is GPL-3.0-or-later too.
+- Which file is which: **[LICENSING.md](LICENSING.md)**. Full GPL text: [licenses/GPL-3.0-or-later.txt](licenses/GPL-3.0-or-later.txt).
+- **Never commit** game files, save data, `Disk.img`, Apple firmware, `.ipa` files, or logs with personal paths. Run `python scripts/check_privacy.py` first.

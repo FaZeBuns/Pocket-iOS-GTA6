@@ -6,7 +6,8 @@ Because virtual iOS (`vphone`) cannot sign into Apple's App Store, you install a
 
 ## Method 1 — Drag & Drop Anytime (Easiest)
 1. Grab any decrypted `.ipa` file.
-2. **Drag and drop** one or more `.ipa` files directly onto **`Install-IPA.bat`** (in this folder) — or directly onto **`Pocket-iOS.exe`** in the main folder!
+2. **Drag and drop** one or more `.ipa` files onto the **Pocket-iOS launcher window**, onto **`Pocket-iOS.exe`**, or onto **`Install-IPA.bat`** (in this folder).
+   - On the launcher window, drop the files, then press **`Install .IPA...`** (or **`SETUP + PLAY`**) and they install in order.
 3. The installer will:
    - Automatically boot headless iOS 27 if GTA VI isn't running (or install live if GTA VI is already open).
    - Automatically fix `LC_CODE_SIGNATURE` Mach-O padding issues on a temporary copy if needed (your original `.ipa` is never modified).

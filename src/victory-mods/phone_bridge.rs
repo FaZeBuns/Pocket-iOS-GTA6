@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Pocket-iOS change for LarpCity (larpcity/larp, GPL-3.0-or-later). See LICENSING.md.
 //! GTA VI script-thread bridge for the Vice Play Phone Arcade mod.
 //!
 //! Polls lightweight read-only game natives on the script thread (phone active
