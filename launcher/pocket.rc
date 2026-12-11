@@ -1,7 +1,7 @@
 1 ICON "assets/pocket.ico"
 1 VERSIONINFO
-FILEVERSION 1,1,2,0
-PRODUCTVERSION 1,1,2,0
+FILEVERSION 1,1,3,0
+PRODUCTVERSION 1,1,3,0
 FILEOS 0x4
 FILETYPE 0x1
 {
@@ -11,12 +11,12 @@ FILETYPE 0x1
     {
       VALUE "CompanyName", "FaZeBuns"
       VALUE "FileDescription", "Pocket-iOS for GTA VI"
-      VALUE "FileVersion", "1.1.02"
+      VALUE "FileVersion", "1.1.03"
       VALUE "InternalName", "Pocket-iOS"
       VALUE "LegalCopyright", "MIT for the launcher. See LICENSING.md."
       VALUE "OriginalFilename", "Pocket-iOS.exe"
       VALUE "ProductName", "Pocket-iOS for GTA VI"
-      VALUE "ProductVersion", "1.1.02"
+      VALUE "ProductVersion", "1.1.03"
     }
   }
   BLOCK "VarFileInfo"

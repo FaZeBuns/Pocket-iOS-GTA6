@@ -14,7 +14,7 @@ use std::thread;
 use std::time::Duration;
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-const VERSION: &str = "1.1.02";
+const VERSION: &str = "1.1.03";
 const RELEASES_PAGE: &str = "https://github.com/FaZeBuns/Pocket-iOS-GTA6/releases/latest";
 const RELEASE_API: &str = "https://api.github.com/repos/FaZeBuns/Pocket-iOS-GTA6/releases/latest";
 const LAUNCHER_ASSET: &str = "https://github.com/FaZeBuns/Pocket-iOS-GTA6/releases/latest/download/Pocket-iOS-Launcher.exe";
@@ -69,11 +69,120 @@ fn auto_find(candidates: &[PathBuf], check_file: &str) -> Option<String> {
     None
 }
 
+fn clean_path_line(line: &str) -> String {
+    line.trim_start_matches('\u{feff}')
+        .trim()
+        .trim_matches('"')
+        .to_owned()
+}
+
+/// A phone folder holds Disk.img. Match the name without case, like Windows does.
+fn disk_image(dir: &Path) -> Option<PathBuf> {
+    fs::read_dir(dir).ok()?.flatten().map(|e| e.path()).find(|p| {
+        p.is_file()
+            && p.file_name()
+                .and_then(|n| n.to_str())
+                .map(|n| n.eq_ignore_ascii_case("Disk.img"))
+                .unwrap_or(false)
+    })
+}
+
+fn is_vm_dir(dir: &Path) -> bool {
+    disk_image(dir).is_some()
+}
+
+/// vphone-windows keeps the last used phone and every known phone in these files.
+fn vphone_known_dirs() -> Vec<PathBuf> {
+    let mut out: Vec<PathBuf> = Vec::new();
+    let Some(base) = env::var("APPDATA").ok().map(|a| PathBuf::from(a).join("vphone-windows")) else {
+        return out;
+    };
+    for name in ["vm-folder.txt", "phones.txt"] {
+        let Ok(text) = fs::read_to_string(base.join(name)) else {
+            continue;
+        };
+        for line in text.lines() {
+            let path = clean_path_line(line);
+            if path.is_empty() {
+                continue;
+            }
+            let candidate = PathBuf::from(path);
+            if !out.contains(&candidate) {
+                out.push(candidate);
+            }
+        }
+    }
+    out
+}
+
+/// Find the phone folder from a qemu command line: -drive file=...\Disk.img,...
+fn vm_dir_from_cmdline(text: &str) -> Option<PathBuf> {
+    let index = text.find("Disk.img")?;
+    let head = &text[..index];
+    let start = head.rfind("file=")? + "file=".len();
+    let path = head[start..].replace('/', "\\");
+    let (parent, _) = path.rsplit_once('\\')?;
+    Some(PathBuf::from(parent))
+}
+
+/// The phone that is open right now tells us its own folder.
+fn running_vm_dir() -> Option<PathBuf> {
+    let out = Command::new("powershell")
+        .args([
+            "-NoProfile",
+            "-Command",
+            "Get-CimInstance Win32_Process -Filter \"Name like '%qemu%'\" | Select-Object -ExpandProperty CommandLine",
+        ])
+        .creation_flags(CREATE_NO_WINDOW)
+        .output()
+        .ok()?;
+    let text = String::from_utf8_lossy(&out.stdout);
+    let dir = vm_dir_from_cmdline(&text)?;
+    is_vm_dir(&dir).then_some(dir)
+}
+
+fn find_vm_dir(root: &Path, parent: &Path) -> Option<String> {
+    for dir in vphone_known_dirs() {
+        if is_vm_dir(&dir) {
+            return Some(dir.to_string_lossy().into_owned());
+        }
+    }
+    if let Some(dir) = running_vm_dir() {
+        return Some(dir.to_string_lossy().into_owned());
+    }
+    let mut bases = vec![
+        root.join("vphone-ios27"),
+        parent.join("vphone-ios27"),
+        root.to_path_buf(),
+        parent.to_path_buf(),
+    ];
+    if let Some(up) = env::var("USERPROFILE").ok().map(PathBuf::from) {
+        bases.push(up.join("vphone-ios27"));
+        bases.push(up.join("Desktop"));
+    }
+    if let Some(la) = env::var("LOCALAPPDATA").ok().map(PathBuf::from) {
+        bases.push(la.join("vphone-windows"));
+    }
+    for base in bases {
+        if is_vm_dir(&base) {
+            return Some(base.to_string_lossy().into_owned());
+        }
+        if let Ok(entries) = fs::read_dir(&base) {
+            let mut children: Vec<PathBuf> = entries.flatten().map(|e| e.path()).collect();
+            children.sort();
+            for child in children {
+                if child.is_dir() && is_vm_dir(&child) {
+                    return Some(child.to_string_lossy().into_owned());
+                }
+            }
+        }
+    }
+    None
+}
+
 /// Instant (<10ms) check of known common locations — never blocks startup!
 fn quick_detect(root: &Path, cfg: &mut HashMap<String, String>) {
     let parent = root.parent().map(|p| p.to_path_buf()).unwrap_or_else(|| root.to_path_buf());
-    let up = env::var("USERPROFILE").map(PathBuf::from).ok();
-    let la = env::var("LOCALAPPDATA").map(PathBuf::from).ok();
 
     if !cfg.get("LARP_DIR").is_some_and(|d| Path::new(d).join("larp.exe").is_file()) {
         if let Some(d) = auto_find(
@@ -112,16 +221,8 @@ fn quick_detect(root: &Path, cfg: &mut HashMap<String, String>) {
             cfg.insert("GAME_DIR".into(), d);
         }
     }
-    if !cfg.get("VPHONE_VM").is_some_and(|d| Path::new(d).join("Disk.img").is_file()) {
-        let mut vm_cands = vec![root.join("vphone-ios27"), parent.join("vphone-ios27")];
-        if let Some(ref u) = up {
-            vm_cands.push(u.join("vphone-ios27"));
-            vm_cands.push(u.join("Desktop").join("vphone-ios27"));
-        }
-        if let Some(ref l) = la {
-            vm_cands.push(l.join("vphone-windows").join("vm-ios27"));
-        }
-        if let Some(d) = auto_find(&vm_cands, "Disk.img") {
+    if !cfg.get("VPHONE_VM").is_some_and(|d| is_vm_dir(Path::new(d))) {
+        if let Some(d) = find_vm_dir(root, &parent) {
             cfg.insert("VPHONE_VM".into(), d);
         }
     }
@@ -671,7 +772,7 @@ fn main() {
             if let Some(par) = p.parent() {
                 cfg.insert("GAME_DIR".into(), par.to_string_lossy().into_owned());
             }
-        } else if p.join("Disk.img").is_file() {
+        } else if is_vm_dir(&p) {
             cfg.insert("VPHONE_VM".into(), p.to_string_lossy().into_owned());
         } else if p.join("vphone.ps1").is_file() {
             cfg.insert("VPHONE_APP".into(), p.to_string_lossy().into_owned());
@@ -776,7 +877,7 @@ fn main() {
         if !cfg.get("VPHONE_APP").is_some_and(|d| Path::new(&d).join("vphone.ps1").is_file()) {
             missing.push("- iOS runtime (vphone-runtime)");
         }
-        if !cfg.get("VPHONE_VM").is_some_and(|d| Path::new(&d).join("Disk.img").is_file()) {
+        if !cfg.get("VPHONE_VM").is_some_and(|d| is_vm_dir(Path::new(&d))) {
             missing.push("- Virtual iPhone folder (Disk.img)");
         }
         if missing.is_empty() {
@@ -793,7 +894,7 @@ fn main() {
     };
 
     // Auto-install any NEW .ipa files dropped into IPA/ on every launch.
-    if Path::new(&vphone_vm).join("Disk.img").is_file() {
+    if is_vm_dir(Path::new(&vphone_vm)) {
         let (pending, skipped) = pending_ipas(&root, &vphone_vm);
         if !pending.is_empty() {
             let list: Vec<PathBuf> = pending.iter().map(|(p, _)| p.clone()).collect();
@@ -886,6 +987,21 @@ mod tests {
         assert!(is_newer("v2.0.0", "1.1.01"));
         assert!(!is_newer("", "1.1.01"));
         assert_eq!(version_parts("v1.1.01"), vec![1, 1, 1]);
+    }
+
+    #[test]
+    fn finds_the_phone_folder_in_a_qemu_command_line() {
+        let line = "\"qemu-system-aarch64.exe\" \"-drive\" \"file=C:/Phones/vphone-ios27/Disk.img,if=pflash,format=raw,file.locking=off\" \"-drive\" \"file=C:/Phones/vphone-ios27/nvram.bin,if=none\"";
+        assert_eq!(
+            vm_dir_from_cmdline(line),
+            Some(PathBuf::from(r"C:\Phones\vphone-ios27"))
+        );
+        assert_eq!(vm_dir_from_cmdline("no phone running"), None);
+    }
+
+    #[test]
+    fn reads_saved_phone_paths_with_bom_and_quotes() {
+        assert_eq!(clean_path_line("\u{feff}\"C:\\phones\\ios27\"\r"), "C:\\phones\\ios27");
     }
 
     #[test]

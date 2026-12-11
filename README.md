@@ -6,7 +6,7 @@
 
 <p align="center">
   <a href="https://github.com/FaZeBuns/Pocket-iOS-GTA6/releases/latest/download/Pocket-iOS.exe.zip">
-    <img src="assets/download-button.svg" alt="Download Pocket-iOS v1.1.02 (.ZIP)" width="480" />
+    <img src="assets/download-button.svg" alt="Download Pocket-iOS v1.1.03 (.ZIP)" width="480" />
   </a>
 </p>
 
@@ -54,9 +54,13 @@
 
 ---
 
-## What's new in v1.1.02
+## What's new in v1.1.03
 
-**New look, and the launcher is now a step-by-step setup card.**
+**Setup fixes on top of the new look.**
+
+- **Finds your phone for you.** The launcher now reads vphone's own phone list (`%APPDATA%\vphone-windows\vm-folder.txt`), the folder of the phone that is open right now, and nearby folders. No more `MISSING` while iOS is on your screen.
+- **Real Explorer folder picker.** Step 1 and step 2 open the Windows Explorer picker with a search box. It shows folders only. When you press **Select this folder**, the launcher scans that folder and two levels below it for `game_scarlett_master.exe` or `Disk.img`.
+- **Case does not matter.** `disk.img`, `Disk.IMG` and mixed names all count.
 
 - **Portrait setup window.** Four numbered steps — game folder, virtual iPhone, apps, Python — with a live status dot and a READY / MISSING word on every row. No flat panel of text boxes.
 - **Animated banner and live clock.** The window plays a looping neon banner, keeps the real time in the header, and pulses the status dot. The icon and the banner are drawn by `tools/make_branding.py`.
@@ -252,7 +256,8 @@ cargo test --release --manifest-path launcher/Cargo.toml
 
 | Symptom | Fix |
 |---|---|
-| `[ MISS ] GTA VI runtime` | Press **Runtime Files**, or extract `Pocket-iOS.exe.zip` into the same folder |
+| Step 2 says MISSING but the iPhone is open | Update to v1.1.03: it reads the phone folder from vphone itself. Then press **Updates**. |
+| `RUNTIME FILES MISSING` pill | Press **Runtime**, or extract `Pocket-iOS.exe.zip` into the same folder |
 | `[ MISS ] Virtual iPhone` | Press **Set Up iOS 27 VM**, then browse to the folder with `Disk.img` |
 | `[ MISS ] Python 3` | Install Python 3 and tick **Add python.exe to PATH** |
 | SmartScreen warning | The launcher is unsigned. Choose **More info** → **Run anyway** |

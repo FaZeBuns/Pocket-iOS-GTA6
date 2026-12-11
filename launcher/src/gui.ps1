@@ -2,6 +2,101 @@ Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 [System.Windows.Forms.Application]::EnableVisualStyles()
 
+# Full Explorer folder picker: search box, folders only, "Select this folder" button.
+$pickerCode = @'
+using System;
+using System.Runtime.InteropServices;
+
+public static class PocketFolderPicker
+{
+    [ComImport, Guid("42f85136-db7e-439c-85f1-e4075d135fc8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IFileOpenDialog
+    {
+        [PreserveSig] int Show(IntPtr parent);
+        void SetFileTypes(uint cFileTypes, IntPtr rgFilterSpec);
+        void SetFileTypeIndex(uint iFileType);
+        void GetFileTypeIndex(out uint piFileType);
+        void Advise(IntPtr pfde, out uint pdwCookie);
+        void Unadvise(uint dwCookie);
+        void SetOptions(uint fos);
+        void GetOptions(out uint pfos);
+        void SetDefaultFolder(IShellItem psi);
+        void SetFolder(IShellItem psi);
+        void GetFolder(out IShellItem ppsi);
+        void GetCurrentSelection(out IShellItem ppsi);
+        void SetFileName([MarshalAs(UnmanagedType.LPWStr)] string pszName);
+        void GetFileName([MarshalAs(UnmanagedType.LPWStr)] out string pszName);
+        void SetTitle([MarshalAs(UnmanagedType.LPWStr)] string pszTitle);
+        void SetOkButtonLabel([MarshalAs(UnmanagedType.LPWStr)] string pszText);
+        void SetFileNameLabel([MarshalAs(UnmanagedType.LPWStr)] string pszLabel);
+        void GetResult(out IShellItem ppsi);
+        void AddPlace(IShellItem psi, int fdap);
+        void SetDefaultExtension([MarshalAs(UnmanagedType.LPWStr)] string pszDefaultExtension);
+        void Close(int hr);
+        void SetClientGuid(ref Guid guid);
+        void ClearClientData();
+        void SetFilter(IntPtr pFilter);
+        void GetResults(out IntPtr ppenum);
+        void GetSelectedItems(out IntPtr ppsai);
+    }
+
+    [ComImport, Guid("43826d1e-e718-42ee-bc55-a1e261c37bfe"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IShellItem
+    {
+        void BindToHandler(IntPtr pbc, ref Guid bhid, ref Guid riid, out IntPtr ppv);
+        void GetParent(out IShellItem ppsi);
+        void GetDisplayName(uint sigdnName, out IntPtr ppszName);
+        void GetAttributes(uint sfgaoMask, out uint psfgaoAttribs);
+        void Compare(IShellItem psi, uint hint, out int piOrder);
+    }
+
+    [ComImport, Guid("DC1C5A9C-E88A-4dde-A5A1-60F82A20AEF7")]
+    private class FileOpenDialog { }
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+    private static extern int SHCreateItemFromParsingName(string path, IntPtr pbc, ref Guid riid, out IShellItem item);
+
+    [DllImport("ole32.dll")]
+    private static extern void CoTaskMemFree(IntPtr pv);
+
+    private const uint FOS_PICKFOLDERS = 0x00000020;
+    private const uint FOS_FORCEFILESYSTEM = 0x00000040;
+    private const uint FOS_PATHMUSTEXIST = 0x00000008;
+    private const uint SIGDN_FILESYSPATH = 0x80058000;
+
+    public static string Show(string title, string startFolder)
+    {
+        var dialog = (IFileOpenDialog)new FileOpenDialog();
+        uint options;
+        dialog.GetOptions(out options);
+        dialog.SetOptions(options | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST);
+        if (!string.IsNullOrEmpty(title)) { dialog.SetTitle(title); }
+        dialog.SetOkButtonLabel("Select this folder");
+
+        if (!string.IsNullOrEmpty(startFolder) && System.IO.Directory.Exists(startFolder))
+        {
+            Guid iid = typeof(IShellItem).GUID;
+            IShellItem start;
+            if (SHCreateItemFromParsingName(startFolder, IntPtr.Zero, ref iid, out start) == 0)
+            {
+                dialog.SetFolder(start);
+            }
+        }
+
+        if (dialog.Show(IntPtr.Zero) != 0) { return null; }
+        IShellItem result;
+        dialog.GetResult(out result);
+        IntPtr namePtr;
+        result.GetDisplayName(SIGDN_FILESYSPATH, out namePtr);
+        string path = Marshal.PtrToStringUni(namePtr);
+        CoTaskMemFree(namePtr);
+        return path;
+    }
+}
+'@
+
+Add-Type -TypeDefinition $pickerCode -Language CSharp
+
 $ink = [System.Drawing.Color]::FromArgb(9, 11, 18)
 $card = [System.Drawing.Color]::FromArgb(18, 22, 33)
 $line = [System.Drawing.Color]::FromArgb(38, 46, 66)
@@ -330,16 +425,47 @@ $clockTimer.Add_Tick({
 $clockTimer.Start()
 
 # ---------- actions ----------
+function Select-Folder($title, $start) {
+    return [PocketFolderPicker]::Show($title, $start)
+}
+
+# Look in the picked folder, then two folders deep, for one file.
+function FindUpTo($root, $name, $depth) {
+    if (HasFile $root $name) { return $root }
+    try {
+        $hit = Get-ChildItem -LiteralPath $root -Filter $name -File -Recurse -Depth $depth -ErrorAction SilentlyContinue |
+            Select-Object -First 1
+        if ($hit) { return $hit.Directory.FullName }
+    } catch {}
+    return $null
+}
+
 function BrowseGame() {
-    $d = New-Object System.Windows.Forms.FolderBrowserDialog
-    $d.Description = 'Select the folder that contains game_scarlett_master.exe'
-    if ($d.ShowDialog() -eq 'OK') { $tbGame.Text = $d.SelectedPath; RefreshStatus }
+    $picked = Select-Folder 'Select your GTA VI folder  -  it contains game_scarlett_master.exe' $tbGame.Text
+    if (-not $picked) { return }
+    $f.Cursor = 'WaitCursor'
+    $found = FindUpTo $picked 'game_scarlett_master.exe' 2
+    $f.Cursor = 'Default'
+    if ($found) {
+        $tbGame.Text = $found
+    } else {
+        [System.Windows.Forms.MessageBox]::Show("No game_scarlett_master.exe in:`n$picked`n`nLooked 2 folders deep. Pick the folder that holds the game.", 'Pocket-iOS')
+    }
+    RefreshStatus
 }
 
 function BrowseVm() {
-    $d = New-Object System.Windows.Forms.FolderBrowserDialog
-    $d.Description = 'Select the folder that contains Disk.img'
-    if ($d.ShowDialog() -eq 'OK') { $tbVm.Text = $d.SelectedPath; RefreshStatus }
+    $picked = Select-Folder 'Select the phone folder  -  it contains Disk.img' $tbVm.Text
+    if (-not $picked) { return }
+    $f.Cursor = 'WaitCursor'
+    $found = FindUpTo $picked 'Disk.img' 2
+    $f.Cursor = 'Default'
+    if ($found) {
+        $tbVm.Text = $found
+    } else {
+        [System.Windows.Forms.MessageBox]::Show("No Disk.img in:`n$picked`n`nLooked 2 folders deep. Pick the phone folder, or press ... to make a new one.", 'Pocket-iOS')
+    }
+    RefreshStatus
 }
 
 foreach ($c in @($stepGame.Panel, $stepGame.Title, $stepGame.Value, $stepGame.Status, $stepGame.Btn)) {
@@ -377,14 +503,8 @@ $btnUpdate.Add_Click({ $script:action = 'UPDATE'; $f.Close() })
 
 $btnPlay.Add_Click({
     if (-not (HasFile $tbGame.Text 'game_scarlett_master.exe')) {
-        $d = New-Object System.Windows.Forms.FolderBrowserDialog
-        $d.Description = 'Select the folder that contains game_scarlett_master.exe'
-        if ($d.ShowDialog() -ne 'OK') { return }
-        $tbGame.Text = $d.SelectedPath
-        if (-not (HasFile $tbGame.Text 'game_scarlett_master.exe')) {
-            [System.Windows.Forms.MessageBox]::Show('No game_scarlett_master.exe in that folder.', 'Pocket-iOS')
-            return
-        }
+        BrowseGame
+        if (-not (HasFile $tbGame.Text 'game_scarlett_master.exe')) { return }
     }
     if (-not (HasFile $tbVm.Text 'Disk.img')) {
         $ans = [System.Windows.Forms.MessageBox]::Show(
