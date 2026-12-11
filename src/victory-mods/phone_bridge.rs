@@ -4,7 +4,7 @@
 //! state, in-game clock, vehicle state) and exposes them as lock-free atomics
 //! for `victory-gpu` and `victory-phone`.
 
-use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU32, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Mutex, OnceLock};
 
 use crate::hooks::Hook;
@@ -34,8 +34,15 @@ static LAST_PHONE_SCAN_MS: AtomicU64 = AtomicU64::new(0);
 static WORLD_READY: AtomicBool = AtomicBool::new(false);
 static PHONE_IS_UP: AtomicBool = AtomicBool::new(false);
 static IN_VEHICLE: AtomicBool = AtomicBool::new(false);
+static WANT_SELFIE_CAM: AtomicBool = AtomicBool::new(false);
+static SELFIE_CAM_HANDLE: AtomicI32 = AtomicI32::new(-1);
 /// Packed `(hours << 8) | minutes`, defaulting to 12:00 until read.
 static GAME_CLOCK: AtomicU32 = AtomicU32::new((12 << 8) | 0);
+/// Player world position (x east, y north, z up; metres) as f32 bits, plus a validity flag.
+static PLAYER_X: AtomicU32 = AtomicU32::new(0);
+static PLAYER_Y: AtomicU32 = AtomicU32::new(0);
+static PLAYER_Z: AtomicU32 = AtomicU32::new(0);
+static PLAYER_POS_OK: AtomicBool = AtomicBool::new(false);
 static LAST_POLL_MS: AtomicU64 = AtomicU64::new(0);
 static LAST_TAP_FILE_CHECK_MS: AtomicU64 = AtomicU64::new(0);
 
@@ -70,6 +77,114 @@ pub(crate) fn install_landscape_hook(image_base: usize, image_size: usize) {
             log_event(&format!("phone_bridge: 3D landscape hook skipped: {err}"));
         }
     }
+}
+
+/// Disabled: `CREATE_CAMERA` with hash arg crashed GTA VI; keeping no-op until real
+/// GTA VI native Camera app bridge is wired.
+pub fn set_selfie_camera(_enabled: bool) {
+    WANT_SELFIE_CAM.store(false, Ordering::Release);
+}
+
+/// Runs on the script thread every frame to maintain GTA VI's real 3D Selfie Camera.
+fn tick_selfie_camera(image: usize, ped: [u64; 2]) {
+    let want = WANT_SELFIE_CAM.load(Ordering::Acquire);
+    let mut handle = SELFIE_CAM_HANDLE.load(Ordering::Acquire);
+
+    if !want {
+        if handle != -1 {
+            let mut rargs = [0u64, 1, 250, 1, 0, 0];
+            let _ = natives::call(image, "RENDER_SCRIPT_CAMS", &mut rargs, 0);
+            let mut dargs = [handle as u32 as u64, 0];
+            let _ = natives::call(image, "DESTROY_CAM", &mut dargs, 0);
+            SELFIE_CAM_HANDLE.store(-1, Ordering::Release);
+            log_event("phone_bridge: disabled real 3D GTA VI Selfie Camera");
+        }
+        return;
+    }
+
+    if !natives::is_bound("CREATE_CAMERA")
+        || !natives::is_bound("SET_CAM_COORD")
+        || !natives::is_bound("POINT_CAM_AT_COORD")
+        || !natives::is_bound("RENDER_SCRIPT_CAMS")
+    {
+        return;
+    }
+
+    if handle == -1 {
+        // joaat("DEFAULT_SCRIPTED_CAMERA") = 0x019286A9
+        let mut cargs = [0x0192_86A9u64, 1];
+        if let Some(ret) = natives::call(image, "CREATE_CAMERA", &mut cargs, 1) {
+            let new_h = ret[0] as i32;
+            if new_h != -1 && new_h != 0 {
+                handle = new_h;
+                SELFIE_CAM_HANDLE.store(handle, Ordering::Release);
+                let mut fargs = [handle as u32 as u64, 52.0_f32.to_bits() as u64];
+                let _ = natives::call(image, "SET_CAM_FOV", &mut fargs, 0);
+                let mut aargs = [handle as u32 as u64, 1];
+                let _ = natives::call(image, "SET_CAM_ACTIVE", &mut aargs, 0);
+                let mut rargs = [1u64, 1, 250, 1, 0, 0];
+                let _ = natives::call(image, "RENDER_SCRIPT_CAMS", &mut rargs, 0);
+                log_event(&format!(
+                    "phone_bridge: enabled real 3D GTA VI Selfie Camera (handle={handle})"
+                ));
+            }
+        }
+    }
+
+    if handle == -1 {
+        return;
+    }
+
+    // Position the selfie camera 1.15m in front of the player's face, pointing at their eyes.
+    let mut pos_args = [ped[0], ped[1], 1];
+    let Some(pos_ret) = natives::call(image, "GET_ENTITY_COORDS", &mut pos_args, 2) else {
+        return;
+    };
+    let px = f32::from_bits(pos_ret[0] as u32);
+    let py = f32::from_bits((pos_ret[0] >> 32) as u32);
+    let pz = f32::from_bits(pos_ret[1] as u32);
+    if !px.is_finite() || !py.is_finite() || !pz.is_finite() {
+        return;
+    }
+
+    let mut fwd_args = [ped[0], ped[1]];
+    let Some(fwd_ret) = natives::call(image, "GET_ENTITY_FORWARD_VECTOR", &mut fwd_args, 2) else {
+        return;
+    };
+    let fx = f32::from_bits(fwd_ret[0] as u32);
+    let fy = f32::from_bits((fwd_ret[0] >> 32) as u32);
+    let flen = (fx * fx + fy * fy).sqrt();
+    if !flen.is_finite() || flen < 0.01 {
+        return;
+    }
+    let fx = fx / flen;
+    let fy = fy / flen;
+    // Right vector in XY plane
+    let rx = fy;
+    let ry = -fx;
+
+    let cam_x = px + fx * 1.15 - rx * 0.14;
+    let cam_y = py + fy * 1.15 - ry * 0.14;
+    let cam_z = pz + 0.64;
+
+    let look_x = px;
+    let look_y = py;
+    let look_z = pz + 0.56;
+
+    let mut sc_args = [
+        handle as u32 as u64,
+        crate::scriptvm::pack_xy(cam_x, cam_y),
+        cam_z.to_bits() as u64,
+        0,
+    ];
+    let _ = natives::call(image, "SET_CAM_COORD", &mut sc_args, 0);
+
+    let mut pc_args = [
+        handle as u32 as u64,
+        crate::scriptvm::pack_xy(look_x, look_y),
+        look_z.to_bits() as u64,
+    ];
+    let _ = natives::call(image, "POINT_CAM_AT_COORD", &mut pc_args, 0);
 }
 
 /// Sets the smooth 3D landscape blend factor (`0.0` = portrait, `1.0` = 90° CCW landscape).
@@ -233,6 +348,17 @@ pub fn in_vehicle() -> bool {
     IN_VEHICLE.load(Ordering::Relaxed)
 }
 
+/// The player's live world position `[x, y, z]` in metres, if known.
+pub fn player_pos() -> Option<[f32; 3]> {
+    PLAYER_POS_OK.load(Ordering::Acquire).then(|| {
+        [
+            f32::from_bits(PLAYER_X.load(Ordering::Relaxed)),
+            f32::from_bits(PLAYER_Y.load(Ordering::Relaxed)),
+            f32::from_bits(PLAYER_Z.load(Ordering::Relaxed)),
+        ]
+    })
+}
+
 /// Current GTA VI in-game clock `(hours, minutes)`.
 pub fn game_clock() -> (u8, u8) {
     let packed = GAME_CLOCK.load(Ordering::Relaxed);
@@ -305,6 +431,13 @@ pub fn script_thread_tick(image: usize) {
         }
     }
 
+    // Update real 3D GTA VI Script Selfie Camera every script frame when active (60 FPS smooth tracking)
+    if WANT_SELFIE_CAM.load(Ordering::Acquire) || SELFIE_CAM_HANDLE.load(Ordering::Acquire) != -1 {
+        if let Some(ped) = pedpool::player_ped_ref(image) {
+            tick_selfie_camera(image, ped);
+        }
+    }
+
     let last = LAST_POLL_MS.load(Ordering::Relaxed);
     if now.saturating_sub(last) < POLL_INTERVAL_MS {
         return;
@@ -361,6 +494,18 @@ pub fn script_thread_tick(image: usize) {
                 }
             }
         }
+    }
+
+    // Poll the player's world position (the same CEntity read the Buns menu's
+    // teleport and no-clip use) so the virtual iPhone's GPS can follow the player.
+    if let Some(ped_ptr) = pedpool::player_ped(image)
+        && let Some(p) = pedpool::entity_world_pos_raw(image, ped_ptr)
+        && p.iter().all(|v| v.is_finite())
+    {
+        PLAYER_X.store(p[0].to_bits(), Ordering::Relaxed);
+        PLAYER_Y.store(p[1].to_bits(), Ordering::Relaxed);
+        PLAYER_Z.store(p[2].to_bits(), Ordering::Relaxed);
+        PLAYER_POS_OK.store(true, Ordering::Release);
     }
 
     // Poll in-vehicle state.

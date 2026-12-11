@@ -27,6 +27,8 @@ pub struct GameInput {
     pub pointer: Option<(f32, f32)>,
     pub pointer_down: bool,
     pub pointer_clicked: bool,
+    /// Mouse scroll wheel delta (positive = scroll up / zoom in, negative = scroll down / zoom out).
+    pub wheel_delta: i32,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

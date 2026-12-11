@@ -1,8 +1,8 @@
 <h1 align="center">Pocket-iOS for GTA VI</h1>
 
 <p align="center">
-  <a href="https://github.com/FaZeBuns/Pocket-iOS-GTA6/releases/download/v1.0.0/Pocket-iOS.exe.zip">
-    <img src="assets/download-button.svg" alt="Download Pocket-iOS v1.0.0 (.ZIP)" width="480" />
+  <a href="https://github.com/FaZeBuns/Pocket-iOS-GTA6/releases/latest/download/Pocket-iOS.exe.zip">
+    <img src="assets/download-button.svg" alt="Download Pocket-iOS v1.1.0 (.ZIP)" width="480" />
   </a>
 </p>
 
@@ -40,14 +40,16 @@
 
 ---
 
-## Highlights
+## Highlights (v1.1.0)
 
 - **100% In-Game 3D Phone Rendering:** A custom headless Vulkan presenter (`REIMS_VGPU_SHM=1`) inside `reims-vgpu` writes 60 FPS BGRA frames straight into Windows Named Shared Memory (`Local\GTA6_VPhone_FB`), and GTA VI's D3D12 phone render target (`512×1024`) composites it directly onto Jason/Lucia's 3D smartphone glass.
-- **Zero-Latency Shared-Memory Input:** Lock-free ring buffer (`Local\GTA6_VPhone_Input`) feeds direct mouse taps/drags, full USB HID keyboard typing (`A–Z`, `0–9`, `Enter`, `Backspace`, punctuation), and Arrow-key game swipes straight into QEMU's virtual iPhone touchscreen & keyboard.
-- **Automatic 3D Landscape ↔ Portrait Rotation:** Polls iOS `display.orientation` live — whenever an iOS app rotates to landscape (`90°`/`270°`), GTA VI's real 3D smartphone smoothly rotates 90° in your character's hand and remaps mouse touch 1:1.
-- **Instant Zero-Wait Launch:** `Play-Pocket-iOS.bat` pre-boots headless iOS 27, syncs the clock, enables AssistiveTouch, and unlocks to the iOS Home Screen in the background while GTA VI loads.
-- **Persistent iPhone Storage:** Runs directly off your persistent APFS `Disk.img` and cleanly shuts down iOS (`vphone.cmd -Stop`) when GTA VI exits so all installed apps, saves, and settings persist across sessions.
-- **Drag-and-Drop Setup & IPA Sideloading:** Drag your folders or any decrypted `.ipa` file right onto `Play-Pocket-iOS.bat` or `Install-IPA.bat`.
+- **Live GTA VI → iOS 27 Camera (`F9` Photo / `F11` Video):** Streams GTA VI's real native Camera viewfinder (both Rear & Front Selfie!) into iOS 27's virtual camera (`vsock` 1338) and saves real photos & 1280×720 H.264 `.MOV` videos directly into iOS 27's **Photos.app** Camera Roll — with a synced white shutter flash (`F9`) and pulsing red recording dot (`F11`).
+- **Live GTA VI → iOS 27 GPS (CoreLocation):** Tracks your player's live world position in GTA VI and warps Leonida onto real-world South Florida via a 2D Thin-Plate Spline control mesh (South Pointe Pier, Miami Beach, Haulover Cut, Bayside Marketplace, Airport, Everglades, Keys) — Apple Maps, Weather, and Safari follow you as you walk or drive! *(Optional `pocket_gps_anchors.txt` beside `larp.exe` for custom landmarks.)*
+- **Mouse Scroll Wheel Pinch Zoom & `\` Free-Look Mode:** Scroll Up/Down over the 3D iPhone glass sends native 2-finger pinch zoom in/out (Apple Maps, Photos, Safari), and pressing **`\`** toggles Free-Look Mode so you can walk and look around in GTA VI with WASD + Mouse while holding up the live iPhone.
+- **Duplex iOS Audio + Microphone:** Full `virtio-sound-pci` playback & mic input (`streams=2`) for iOS videos, games, and voice/camera apps.
+- **Latest LarpCity v1.3.1+ & Leonida Buns Menu 0.5.6:** Built on latest `larpcity/larp` `main` (100+ upstream fixes + updated `shader-replace` shaders) and Leonida Buns Menu 0.5.6 (smooth no-clip ramps, ballistic coast, 3s-hang fix).
+- **Zero-Latency Shared-Memory Input & Auto 3D Landscape Rotation:** Lock-free ring buffer (`Local\GTA6_VPhone_Input`) feeds direct mouse taps/drags, multi-touch pinch zoom, full USB HID keyboard typing (`A–Z`, `0–9`, `Space`, `Backspace`, `Enter`, punctuation), and Arrow-key game swipes straight into QEMU. Automatically rotates GTA VI's 3D smartphone 90° for landscape iOS apps.
+- **Persistent iPhone Storage & Drag-and-Drop IPA Sideloading:** Runs directly off your persistent APFS `Disk.img` (cleanly flushed on exit) — drag any decrypted `.ipa` file onto `Pocket-iOS.exe` or `IPA\Install-IPA.bat`.
 
 ---
 
@@ -87,8 +89,12 @@ flowchart LR
 | **Up Arrow / B / D-Pad Up** | Pull out GTA VI's 3D smartphone |
 | **Hover Row 4 Col 3 (`POCKET-iOS`) + A / Space** | Open Pocket-iOS directly |
 | **Mouse Click / Drag** | Tap & swipe directly on the 3D iPhone screen |
-| **Keyboard (`A–Z`, `0–9`, `Enter`, `Backspace`, etc.)** | Type natively in Safari, Settings, and iOS apps |
-| **Arrow Keys** | Quick directional game swipes (Subway Surfers, etc.) |
+| **Mouse Scroll Wheel Up / Down** | 2-finger pinch Zoom In / Zoom Out (Maps, Photos, Safari) |
+| **Keyboard (`A–Z`, `0–9`, `Space`, `Backspace`, `Enter`)** | Type natively in Safari, Settings, X, and iOS apps |
+| **Arrow Keys** | Quick directional game swipes (Subway Surfers, Crossy Road, etc.) |
+| **`\` (Backslash)** | Toggle Free-Look Mode (walk/look in GTA VI with WASD + Mouse while holding iPhone) |
+| **F9** *(in GTA VI native Camera)* | Snap real Rear / Front Selfie photo → iOS 27 **Photos.app** (white flash) |
+| **F11** *(in GTA VI native Camera)* | Start / Stop real H.264 `.MOV` video → iOS 27 **Photos.app** (pulsing red dot) |
 | **Right-Click / Home Key / Controller X** | Native iOS Home button (exit current iOS app) |
 | **Esc / Controller B** | Exit Pocket-iOS back to GTA VI's native phone home |
 
@@ -110,7 +116,7 @@ Copy `_work/out/qemu-release/qemu-system-aarch64.exe` into your `vphone-runtime/
 ### 2. Build Pocket-iOS `larp.exe`
 Copy the Rust files from `src/` into your LarpCity workspace:
 - `src/victory-phone/` → `runtime/crates/victory-phone/src/` (`vphone_ios.rs` under `games/`)
-- `src/larp-gpu/phone_overlay.rs` → `runtime/crates/larp-gpu/src/host/phone_overlay.rs`
+- `src/larp-gpu/phone_overlay.rs`, `vphone_camera.rs`, `vphone_gps.rs` → `runtime/crates/larp-gpu/src/host/`
 - `src/victory-mods/phone_bridge.rs` → `runtime/crates/victory-mods/src/phone_bridge.rs`
 
 Then build:
@@ -121,7 +127,7 @@ cargo build --release -p larp
 ---
 
 ## Compatibility Notes
-- **Works great:** Safari (live internet over QEMU slirp), Settings, AssistiveTouch, and Metal / Unity iOS apps & games (Subway Surfers, Bloons TD 6, Plants vs. Zombies 2, The Battle Cats, Crossy Road, Temple Run 2, Vampire Survivors, etc.).
+- **Works great:** Safari (live internet over QEMU slirp), Apple Maps & Weather (live GTA VI GPS), Camera & Photos (live GTA VI `F9`/`F11` capture), Settings, AssistiveTouch, and decrypted Metal / Unity / UIKit apps & games (**Flappy Bird**, **X / Twitter**, **Talkatone**, **Minecraft**, **Subway Surfers**, **Bloons TD 6**, **Plants vs. Zombies 2**, **The Battle Cats**, **Crossy Road**, **Temple Run 2**, **Vampire Survivors**, etc.).
 - **Upstream `vphone` limitations:**
   - **App Store / Apple ID / iMessage** cannot connect on virtual iOS (requires physical Secure Enclave / FairPlay hardware attestation). Use `Install-IPA.bat` to sideload decrypted `.ipa` files.
   - **Legacy OpenGL ES 2.0-only games** (e.g., Geometry Dash, Jetpack Joyride) fail `EAGLContext` creation because Apple's paravirtualized GPU (`AppleParavirtGPU`) is Metal-only.

@@ -17,15 +17,28 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
+static VPHONE_FREELOOK: AtomicBool = AtomicBool::new(false);
+
+pub fn set_freelook(enabled: bool) {
+    VPHONE_FREELOOK.store(enabled, Ordering::Release);
+}
+
 use crate::audio::{AudioEngine, MusicTrack, Sfx};
 use crate::canvas::{Canvas, Color, Rect};
 use crate::game::{GameCommand, GameInput, GameMeta, PhoneGame};
 use crate::storage::SaveData;
 
-const VPHONE_BIN_DIR: &str = r"vphone-runtime\app\bin";
-const VPHONE_SHARE_DIR: &str = r"vphone-runtime/app/share";
-const VPHONE_VM_DIR: &str = r"vphone-ios27";
-const SUBWAY_BUNDLE_ID: &str = "com.buns.ss.hacked";
+fn vphone_runtime_dir() -> std::path::PathBuf {
+    std::env::var("POCKET_IOS_RUNTIME_DIR")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|_| std::path::PathBuf::from("vphone-runtime"))
+}
+
+fn vphone_vm_dir() -> std::path::PathBuf {
+    std::env::var("POCKET_IOS_VM_DIR")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|_| std::path::PathBuf::from("vphone-ios27"))
+}
 
 #[derive(Clone, Copy)]
 struct ActiveSwipe {
@@ -33,6 +46,16 @@ struct ActiveSwipe {
     y0: f32,
     x1: f32,
     y1: f32,
+    elapsed: f32,
+    duration: f32,
+}
+
+#[derive(Clone, Copy)]
+struct ActivePinch {
+    cx: f32,
+    cy: f32,
+    r0: f32,
+    r1: f32,
     elapsed: f32,
     duration: f32,
 }
@@ -51,6 +74,7 @@ pub struct VphoneIosGame {
     last_seq: u32,
     frame_rgba: Vec<u8>,
     swipe: Option<ActiveSwipe>,
+    pinch: Option<ActivePinch>,
     pointer_down: bool,
     cursor_pos: Option<(f32, f32)>,
     prev_keys: [bool; 64],
@@ -78,6 +102,7 @@ impl VphoneIosGame {
             last_seq: 0,
             frame_rgba: Vec::new(),
             swipe: None,
+            pinch: None,
             pointer_down: false,
             cursor_pos: None,
             prev_keys: [false; 64],
@@ -94,13 +119,11 @@ impl VphoneIosGame {
             self.start_subway_autolaunch_thread();
             return;
         }
-        let vphone_vm = std::env::var("POCKET_IOS_VPHONE_VM")
-            .unwrap_or_else(|_| VPHONE_VM_DIR.to_owned());
-        let disk_path = format!(r"{vphone_vm}\Disk.img");
-        let ecid_file = format!(r"{vphone_vm}\ecid");
-        let disk = Path::new(&disk_path);
-        let qemu = Path::new(VPHONE_BIN_DIR).join("qemu-system-aarch64.exe");
-        let ecid_path = Path::new(&ecid_file);
+        let vm_dir = vphone_vm_dir();
+        let rt_dir = vphone_runtime_dir();
+        let disk = vm_dir.join("Disk.img");
+        let qemu = rt_dir.join("app").join("bin").join("qemu-system-aarch64.exe");
+        let ecid_path = vm_dir.join("ecid");
         if !disk.exists() || !qemu.exists() || !ecid_path.exists() {
             self.status_line = "MISSING vphone-ios27 IMAGE".to_owned();
             return;
@@ -115,20 +138,16 @@ impl VphoneIosGame {
         self.vm_started = true;
         self.status_line = "STARTING HEADLESS iOS 27 ENGINE...".to_owned();
 
-        let vphone_app = std::env::var("POCKET_IOS_VPHONE_APP")
-            .unwrap_or_else(|_| r"vphone-runtime\app".to_owned());
-        let vphone_vm = std::env::var("POCKET_IOS_VPHONE_VM")
-            .unwrap_or_else(|_| r"vphone-ios27".to_owned());
-        let vphone_ps1 = format!(r"{vphone_app}\vphone.ps1");
+        let vphone_ps1 = rt_dir.join("app").join("vphone.ps1");
         let mut cmd = Command::new("powershell");
         cmd.args([
             "-NoProfile",
             "-ExecutionPolicy",
             "Bypass",
             "-File",
-            &vphone_ps1,
+            &vphone_ps1.to_string_lossy(),
             "-VM",
-            &vphone_vm,
+            &vm_dir.to_string_lossy(),
             "-NoBar",
         ])
         .env("REIMS_VGPU_SHM", "1");
@@ -225,6 +244,58 @@ impl VphoneIosGame {
             self.swipe = Some(s);
         }
     }
+    fn start_pinch(&mut self, zoom_in: bool) {
+        let (px, py) = self.cursor_pos.unwrap_or((0.50, 0.45));
+        let cx = px.clamp(0.22, 0.78);
+        let cy = py.clamp(0.22, 0.78);
+        let (r0, r1) = if zoom_in { (0.045, 0.175) } else { (0.175, 0.045) };
+        let (x0, y0) = self.to_guest_xy(cx - r0, cy - r0);
+        let (x1, y1) = self.to_guest_xy(cx + r0, cy + r0);
+        self.shm.push_touch(0, x0, y0, true);
+        self.shm.push_touch(1, x1, y1, true);
+        self.pinch = Some(ActivePinch {
+            cx,
+            cy,
+            r0,
+            r1,
+            elapsed: 0.0,
+            duration: 0.16,
+        });
+    }
+
+    fn tick_pinch(&mut self, dt: f32) {
+        let Some(mut p) = self.pinch else {
+            return;
+        };
+        p.elapsed += dt;
+        let t = (p.elapsed / p.duration).clamp(0.0, 1.0);
+        let r = p.r0 + (p.r1 - p.r0) * t;
+        let (x0, y0) = self.to_guest_xy(p.cx - r, p.cy - r);
+        let (x1, y1) = self.to_guest_xy(p.cx + r, p.cy + r);
+        if t >= 1.0 {
+            self.shm.push_touch(0, x0, y0, true);
+            self.shm.push_touch(1, x1, y1, true);
+            self.shm.push_touch(0, x0, y0, false);
+            self.shm.push_touch(1, x1, y1, false);
+            self.pinch = None;
+        } else {
+            self.shm.push_touch(0, x0, y0, true);
+            self.shm.push_touch(1, x1, y1, true);
+            self.pinch = Some(p);
+        }
+    }
+
+    fn cancel_pinch(&mut self) {
+        if let Some(p) = self.pinch.take() {
+            let t = (p.elapsed / p.duration).clamp(0.0, 1.0);
+            let r = p.r0 + (p.r1 - p.r0) * t;
+            let (x0, y0) = self.to_guest_xy(p.cx - r, p.cy - r);
+            let (x1, y1) = self.to_guest_xy(p.cx + r, p.cy + r);
+            self.shm.push_touch(0, x0, y0, false);
+            self.shm.push_touch(1, x1, y1, false);
+        }
+    }
+
     fn to_guest_xy(&self, px: f32, py: f32) -> (f32, f32) {
         let px = px.clamp(0.0, 1.0);
         let py = py.clamp(0.0, 1.0);
@@ -238,8 +309,12 @@ impl VphoneIosGame {
 
     #[cfg(windows)]
     fn poll_typing_keys(&mut self) {
+        if VPHONE_FREELOOK.load(Ordering::Acquire) {
+            return;
+        }
         // Windows VK -> USB HID Keyboard Page (0x07) usage IDs for native iOS typing.
-        // Arrow keys are intentionally excluded so they continue sending game swipes!
+        // Arrow keys, Backspace (iOS Home), Tab (Free-Look toggle), and Space (Tap/Shutter)
+        // are intentionally excluded so they never conflict with phone navigation/camera!
         const KEY_MAP: &[(i32, u16)] = &[
             (0x41, 0x04), (0x42, 0x05), (0x43, 0x06), (0x44, 0x07), (0x45, 0x08), (0x46, 0x09),
             (0x47, 0x0A), (0x48, 0x0B), (0x49, 0x0C), (0x4A, 0x0D), (0x4B, 0x0E), (0x4C, 0x0F),
@@ -249,14 +324,12 @@ impl VphoneIosGame {
             (0x31, 0x1E), (0x32, 0x1F), (0x33, 0x20), (0x34, 0x21), (0x35, 0x22),
             (0x36, 0x23), (0x37, 0x24), (0x38, 0x25), (0x39, 0x26), (0x30, 0x27),
             (0x0D, 0x28), // Enter
-            (0x08, 0x2A), // Backspace
-            (0x09, 0x2B), // Tab
-            (0x20, 0x2C), // Space
+            (0x08, 0x2A), // Backspace (typing in Unlocked Touch Mode)
+            (0x20, 0x2C), // Space (typing in Unlocked Touch Mode)
             (0xBD, 0x2D), // - _
             (0xBB, 0x2E), // = +
             (0xDB, 0x2F), // [ {
             (0xDD, 0x30), // ] }
-            (0xDC, 0x31), // \ |
             (0xBA, 0x33), // ; :
             (0xDE, 0x34), // ' "
             (0xC0, 0x35), // ` ~
@@ -364,11 +437,13 @@ impl PhoneGame for VphoneIosGame {
     fn on_enter(&mut self, audio: &AudioEngine, _save: &SaveData) {
         audio.set_music(MusicTrack::None, false);
         self.swipe = None;
+        self.cancel_pinch();
         self.pointer_down = false;
         self.ensure_headless_vm_started();
     }
 
     fn on_exit(&mut self, _audio: &AudioEngine) {
+        self.cancel_pinch();
         if self.pointer_down {
             self.shm.push_touch(0, 0.5, 0.5, false);
         }
@@ -401,12 +476,14 @@ impl PhoneGame for VphoneIosGame {
         if self.shm.is_connected() {
             self.poll_typing_keys();
             self.tick_swipe(dt);
+            self.tick_pinch(dt);
 
             if let Some((px, py)) = input.pointer {
                 self.cursor_pos = Some((px, py));
                 let (gx, gy) = self.to_guest_xy(px, py);
                 if input.pointer_down && !self.pointer_down {
                     self.swipe = None;
+                    self.cancel_pinch();
                     self.shm.push_touch(0, gx, gy, true);
                     self.pointer_down = true;
                 } else if input.pointer_down && self.pointer_down {
@@ -422,8 +499,10 @@ impl PhoneGame for VphoneIosGame {
                 self.pointer_down = false;
             }
 
-            if !self.pointer_down && self.swipe.is_none() {
-                if input.left_pressed {
+            if !self.pointer_down && self.swipe.is_none() && self.pinch.is_none() {
+                if input.wheel_delta != 0 {
+                    self.start_pinch(input.wheel_delta > 0);
+                } else if input.left_pressed {
                     self.start_swipe(-1.0, 0.0);
                 } else if input.right_pressed {
                     self.start_swipe(1.0, 0.0);
@@ -432,8 +511,8 @@ impl PhoneGame for VphoneIosGame {
                 } else if input.down_pressed {
                     self.start_swipe(0.0, 1.0);
                 } else if input.action_pressed {
-                    // Timed 55ms tap at cursor (or center-lower button zone) so iOS always registers it!
-                    let (px, py) = self.cursor_pos.unwrap_or((0.5, 0.58));
+                    // Timed 55ms tap at cursor (or iOS 27 Camera shutter button in Free-Look mode!)
+                    let (px, py) = self.cursor_pos.unwrap_or((0.50, 0.835));
                     let (tx, ty) = self.to_guest_xy(px, py);
                     let s = ActiveSwipe {
                         x0: tx,
@@ -451,7 +530,7 @@ impl PhoneGame for VphoneIosGame {
             if input.alt_pressed {
                 // Right-Click / Home key / Gamepad X: press real iOS Home button via vphoned!
                 std::thread::spawn(|| {
-                    let _ = vphoned_rpc("input.button", r#"{"button":"home"}"#);
+                    let _ = vphoned_rpc("input.button", r#"{"name":"home"}"#);
                 });
             }
 

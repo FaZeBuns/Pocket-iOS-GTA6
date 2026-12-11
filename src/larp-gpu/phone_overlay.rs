@@ -836,11 +836,12 @@ pub(crate) fn phone_home_125hz_step(
         return false;
     }
 
-    // If Vice Play full-screen UI / games are open, swallow ALL input from GTA VI.
+    // If Vice Play full-screen UI / games are open, swallow ALL input from GTA VI
+    // UNLESS Free-Look (`\`) is active inside Pocket-iOS!
     if crate::PHONE_VICE_PLAY_OPEN.load(Ordering::Acquire) {
         h.hold_dir = 0;
         h.hold_since = None;
-        return true;
+        return !crate::PHONE_VPHONE_FREELOOK.load(Ordering::Acquire);
     }
 
     // Respect brief post-exit debounce so a closing B/Left/Up press never leaks to GTA VI.
@@ -1026,6 +1027,9 @@ struct InputPrev {
     stick_right: bool,
     lmb: bool,
     rmb: bool,
+    tab: bool,
+    f9: bool,
+    f11: bool,
 }
 
 pub(super) struct PhoneOverlay {
@@ -1190,6 +1194,10 @@ impl PhoneOverlay {
         pid == std::process::id()
     }
 
+    pub(crate) fn is_vphone_active(&self) -> bool {
+        self.os.is_vphone_active()
+    }
+
     fn read_pad() -> Option<(u16, bool, f32, f32)> {
         for slot in 0..4u32 {
             let mut st = XINPUT_STATE::default();
@@ -1269,16 +1277,55 @@ impl PhoneOverlay {
         let f6_edge = f6 && !self.prev.f6;
         self.prev.f6 = f6;
 
+        // F9: snap real GTA VI native Camera photo (Rear or Front Selfie) -> iOS 27 Photos.app
+        // F11: start/stop real GTA VI native Camera video (Rear or Front Selfie) -> iOS 27 Photos.app
+        let f9 = key_down(0x78); // VK_F9
+        let f9_edge = f9 && !self.prev.f9;
+        self.prev.f9 = f9;
+        let f11 = key_down(0x7A); // VK_F11
+        let f11_edge = f11 && !self.prev.f11;
+        self.prev.f11 = f11;
+        if f9_edge && !self.os.is_vphone_active() {
+            super::vphone_camera::trigger_native_photo();
+        }
+        if f11_edge && !self.os.is_vphone_active() {
+            super::vphone_camera::toggle_native_video();
+        }
+
         let vphone_active = phone_up && self.os.is_vphone_active();
-        let up = key_down(i32::from(VK_UP)) || (!vphone_active && key_down(b'W' as i32));
-        let down = key_down(i32::from(VK_DOWN)) || (!vphone_active && key_down(b'S' as i32));
-        let left = key_down(i32::from(VK_LEFT)) || (!vphone_active && key_down(b'A' as i32));
-        let right = key_down(i32::from(VK_RIGHT)) || (!vphone_active && key_down(b'D' as i32));
+        // `\` (VK_OEM_5 = 0xDC) toggles Touch Mode <-> WASD+Mouse Free-Look Mode anywhere in Pocket-iOS!
+        let freelook_key = key_down(0xDC);
+        let freelook_edge = freelook_key && !self.prev.tab;
+        self.prev.tab = freelook_key;
+        if vphone_active {
+            super::vphone_camera::mark_camera_dirty();
+            if freelook_edge {
+                let next = !crate::PHONE_VPHONE_FREELOOK.load(Ordering::Relaxed);
+                crate::PHONE_VPHONE_FREELOOK.store(next, Ordering::Release);
+                victory_phone::games::vphone_ios::set_freelook(next);
+            }
+        } else {
+            if crate::PHONE_VPHONE_FREELOOK.swap(false, Ordering::Release) {
+                victory_phone::games::vphone_ios::set_freelook(false);
+            }
+            if crate::PHONE_VPHONE_SELFIE.swap(false, Ordering::Release) {
+                victory_mods::phone_bridge::set_selfie_camera(false);
+            }
+        }
+        let freelook = vphone_active && crate::PHONE_VPHONE_FREELOOK.load(Ordering::Relaxed);
+
+        let up = (!freelook && key_down(i32::from(VK_UP))) || (!vphone_active && key_down(b'W' as i32));
+        let down = (!freelook && key_down(i32::from(VK_DOWN))) || (!vphone_active && key_down(b'S' as i32));
+        let left = (!freelook && key_down(i32::from(VK_LEFT))) || (!vphone_active && key_down(b'A' as i32));
+        let right = (!freelook && key_down(i32::from(VK_RIGHT))) || (!vphone_active && key_down(b'D' as i32));
         let enter = !vphone_active && key_down(i32::from(VK_RETURN));
-        let space = !vphone_active && key_down(i32::from(VK_SPACE));
+        // Space taps Camera shutter in Locked Free-Look Mode; types a normal space in Unlocked Touch Mode
+        let space = (!vphone_active || freelook) && key_down(i32::from(VK_SPACE));
         let back = key_down(i32::from(VK_ESCAPE)) || (!vphone_active && key_down(i32::from(VK_BACK)));
+        // Backspace goes Home in Locked Free-Look Mode (types normal backspace in Unlocked Touch Mode);
+        // Home key & Right-Click always go Home in Pocket-iOS.
         let alt = (!vphone_active && (key_down(b'Z' as i32) || key_down(b'X' as i32)))
-            || (vphone_active && key_down(0x24)); // VK_HOME inside iOS 27
+            || (vphone_active && (key_down(0x24) || (freelook && key_down(i32::from(VK_BACK)))));
         let pause = !vphone_active && key_down(b'P' as i32);
         let mute = !vphone_active && key_down(b'M' as i32);
         let lmb = key_down(0x01); // VK_LBUTTON
@@ -1383,7 +1430,16 @@ impl PhoneOverlay {
         }
 
         let suppress_action = self.wait_select_release;
-        let pointer = Self::read_phone_mouse(focused, self.os.is_landscape_active());
+        let pointer = if freelook {
+            None
+        } else {
+            Self::read_phone_mouse(focused, self.os.is_landscape_active())
+        };
+        let wheel_delta = if freelook {
+            0
+        } else {
+            crate::PHONE_WHEEL_DELTA.swap(0, Ordering::AcqRel)
+        };
         GameInput {
             up_pressed: up_edge || pad_up_edge || stick_up_edge,
             down_pressed: down_edge || pad_dn_edge || stick_dn_edge,
@@ -1391,12 +1447,13 @@ impl PhoneOverlay {
             right_pressed: right_edge || pad_rt_edge || stick_rt_edge,
             action_pressed: !suppress_action && (action_edge || pad_a_edge || pad_rt_trig_edge),
             action_down: !suppress_action && action,
-            alt_pressed: alt_edge || pad_x_edge || rmb_edge,
+            alt_pressed: alt_edge || pad_x_edge || (!freelook && rmb_edge),
             back_pressed: back_edge || pad_b_edge,
             pause_pressed: pause_edge || pad_start_edge,
             pointer,
-            pointer_down: lmb && pointer.is_some(),
-            pointer_clicked: lmb_edge && pointer.is_some(),
+            pointer_down: !freelook && lmb && pointer.is_some(),
+            pointer_clicked: !freelook && lmb_edge && pointer.is_some(),
+            wheel_delta,
         }
     }
 
