@@ -22,7 +22,7 @@ Before your first launch of **`Pocket-iOS.exe`**, drop any `.ipa` files directly
 
 ## Compatibility Tips
 - **Tested & working great (decrypted IPAs):**
-  - **Apps:** X (Twitter), Talkatone (duplex mic/audio supported!), Safari, Apple Maps (live GTA VI GPS), Camera & Photos (`F9`/`F11`).
+  - **Apps:** X (Twitter), Safari, Apple Maps (live GTA VI GPS), Camera & Photos (`F9`/`F11`).
   - **Games:** Flappy Bird (64-bit arm64), Minecraft, Subway Surfers, Bloons TD 6 (auto 3D Landscape), Plants vs. Zombies 2 (99.9.9 update-popup bypass), The Battle Cats (auto SIGBUS fix), Crossy Road, Temple Run 2, Vampire Survivors.
 - **Won't run on `vphone`:**
   - **Encrypted App Store IPAs** (must be decrypted `.ipa` files).

@@ -127,7 +127,7 @@ cargo build --release -p larp
 ---
 
 ## Compatibility Notes
-- **Works great:** Safari (live internet over QEMU slirp), Apple Maps & Weather (live GTA VI GPS), Camera & Photos (live GTA VI `F9`/`F11` capture), Settings, AssistiveTouch, and decrypted Metal / Unity / UIKit apps & games (**Flappy Bird**, **X / Twitter**, **Talkatone**, **Minecraft**, **Subway Surfers**, **Bloons TD 6**, **Plants vs. Zombies 2**, **The Battle Cats**, **Crossy Road**, **Temple Run 2**, **Vampire Survivors**, etc.).
+- **Works great:** Safari (live internet over QEMU slirp), Apple Maps & Weather (live GTA VI GPS), Camera & Photos (live GTA VI `F9`/`F11` capture), Settings, AssistiveTouch, and decrypted Metal / Unity / UIKit apps & games (**Flappy Bird**, **X / Twitter**, **Minecraft**, **Subway Surfers**, **Bloons TD 6**, **Plants vs. Zombies 2**, **The Battle Cats**, **Crossy Road**, **Temple Run 2**, **Vampire Survivors**, etc.).
 - **Upstream `vphone` limitations:**
   - **App Store / Apple ID / iMessage** cannot connect on virtual iOS (requires physical Secure Enclave / FairPlay hardware attestation). Use `Install-IPA.bat` to sideload decrypted `.ipa` files.
   - **Legacy OpenGL ES 2.0-only games** (e.g., Geometry Dash, Jetpack Joyride) fail `EAGLContext` creation because Apple's paravirtualized GPU (`AppleParavirtGPU`) is Metal-only.
