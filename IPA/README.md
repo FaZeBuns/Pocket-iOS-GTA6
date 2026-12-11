@@ -15,8 +15,8 @@ Because virtual iOS (`vphone`) cannot sign into Apple's App Store, you install a
 
 ---
 
-## Method 2 — First-Time Auto-Preload
-Before your first launch of **`Pocket-iOS.exe`**, drop any `.ipa` files directly into this **`IPA\`** folder. On first launch, `Pocket-iOS.exe` will automatically install every compatible `.ipa` in this folder onto your `Disk.img` once and never repeat it on future launches.
+## Method 2 — Drop into `IPA\` Folder (Auto-Install on Launch)
+Drop any decrypted `.ipa` files directly into this **`IPA\`** folder anytime. On **every launch**, `Pocket-iOS.exe` automatically checks `IPA\` and installs any newly added `.ipa` files onto your `Disk.img` (tracking already-installed files so it never repeats them on future launches).
 
 ---
 

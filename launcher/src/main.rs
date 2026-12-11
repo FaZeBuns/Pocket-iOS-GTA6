@@ -334,7 +334,7 @@ $btnIpa.Add_Click({{ $script:action = 'INSTALL_IPA'; $f.Close() }})
 $f.Controls.Add($btnIpa)
 
 $tip = New-Object System.Windows.Forms.Label
-$tip.Text = 'Tip: Drop .ipa files into IPA\ to auto-preload on first launch, or drag them onto Pocket-iOS.exe'
+$tip.Text = 'Tip: Drop .ipa files into IPA\ to auto-install on launch, or drag them onto Pocket-iOS.exe'
 $tip.Font = New-Object System.Drawing.Font('Segoe UI', 8.5)
 $tip.ForeColor = [System.Drawing.Color]::FromArgb(135, 148, 170)
 $tip.Location = New-Object System.Drawing.Point(26, 368)
@@ -499,34 +499,59 @@ fn main() {
         return;
     }
 
-    // 2. First-run auto-preload of bundled working IPAs in IPA/
-    let preload_marker = Path::new(&vphone_vm).join(".pocket_ios_preloaded");
-    if !preload_marker.is_file() && ipas_dir.is_dir() && install_py.is_file() {
-        let mut bundled_ipas: Vec<PathBuf> = fs::read_dir(&ipas_dir)
+    // 2. Auto-install any NEW .ipa files dropped into IPA/ on every launch!
+    //    Tracks already-installed files by `filename|size` in `.pocket_ios_installed_ipas.txt`
+    //    inside the user's VM folder so each new .ipa installs once automatically.
+    let installed_log = Path::new(&vphone_vm).join(".pocket_ios_installed_ipas.txt");
+    if ipas_dir.is_dir() && install_py.is_file() {
+        let already: std::collections::HashSet<String> = fs::read_to_string(&installed_log)
+            .unwrap_or_default()
+            .lines()
+            .map(|l| l.trim().to_owned())
+            .filter(|l| !l.is_empty())
+            .collect();
+        let mut pending_ipas: Vec<(PathBuf, String)> = fs::read_dir(&ipas_dir)
             .ok()
             .into_iter()
             .flatten()
             .flatten()
             .map(|e| e.path())
-            .filter(|p| {
-                let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("").to_ascii_lowercase();
-                name.ends_with(".ipa")
-                    && !name.contains("gd_")
-                    && !name.contains("geometry")
-                    && !name.contains("jetpack")
-                    && !name.contains("ktb_")
+            .filter_map(|p| {
+                let fname = p.file_name()?.to_str()?.to_owned();
+                let lower = fname.to_ascii_lowercase();
+                if !lower.ends_with(".ipa")
+                    || lower.contains("gd_")
+                    || lower.contains("geometry")
+                    || lower.contains("jetpack")
+                    || lower.contains("ktb_")
+                {
+                    return None;
+                }
+                let size = fs::metadata(&p).map(|m| m.len()).unwrap_or(0);
+                let key = format!("{lower}|{size}");
+                if already.contains(&key) {
+                    None
+                } else {
+                    Some((p, key))
+                }
             })
             .collect();
-        bundled_ipas.sort();
-        if !bundled_ipas.is_empty() {
-            let mut cmd = Command::new("python");
-            cmd.arg(&install_py)
+        pending_ipas.sort_by(|a, b| a.1.cmp(&b.1));
+        if !pending_ipas.is_empty() {
+            let mut cmd = Command::new("cmd");
+            cmd.args(["/C", "python"])
+                .arg(&install_py)
                 .args(["--vphone-app", &vphone_app, "--vm", &vphone_vm, "--keep-running"]);
-            for ipa in &bundled_ipas {
+            for (ipa, _) in &pending_ipas {
                 cmd.arg(ipa);
             }
             if cmd.status().map(|s| s.success()).unwrap_or(false) {
-                let _ = fs::write(&preload_marker, "preloaded=1\n");
+                let mut updated: Vec<String> = already.into_iter().collect();
+                for (_, key) in &pending_ipas {
+                    updated.push(key.clone());
+                }
+                updated.sort();
+                let _ = fs::write(&installed_log, updated.join("\n") + "\n");
             }
         }
     }

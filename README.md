@@ -14,6 +14,10 @@
   <a href="https://github.com/atomsprout/vphone-windows">
     <img src="https://img.shields.io/badge/vphone--windows%20(atomsprout)-181717?style=for-the-badge&logo=github&logoColor=white" alt="vphone-windows GitHub" height="36" />
   </a>
+  &nbsp;
+  <a href="IPA/README.md">
+    <img src="https://img.shields.io/badge/Install%20Custom%20IPAs-007AFF?style=for-the-badge&logo=apple&logoColor=white" alt="Install Custom IPAs Guide" height="36" />
+  </a>
 </p>
 
 <p align="center">
@@ -67,7 +71,7 @@ flowchart LR
 ## Quick Start (1-Click `Pocket-iOS.exe` — Drag & Drop)
 
 1. Download **`Pocket-iOS.exe.zip`** using the green button above (or from the [Releases](https://github.com/FaZeBuns/Pocket-iOS-GTA6/releases) tab) and extract it.
-   - *(Optional)* Drop any decrypted `.ipa` apps or games into the **`IPA/`** folder next to `Pocket-iOS.exe` to auto-preload them on first launch.
+   - *(Optional)* Drop any decrypted `.ipa` apps or games into the **`IPA/`** folder next to `Pocket-iOS.exe` — **`Pocket-iOS.exe` automatically checks `IPA/` on every launch** and installs any newly added `.ipa` files for you!
 2. **Drag your GTA VI folder** (`game_scarlett_master.exe`) and **your virtual iOS 27 VM folder** (`Disk.img`) onto **`Pocket-iOS.exe`** — or just double-click **`Pocket-iOS.exe`** and pick them once in the Windows folder picker!
 3. On first launch, **`Pocket-iOS.exe` automatically**:
    - Preloads every `.ipa` in **`IPA/`** onto your persistent `Disk.img` (automatically applying the Battle Cats `SIGBUS` fix and PvZ2 `99.9.9` update-popup bypass!).
