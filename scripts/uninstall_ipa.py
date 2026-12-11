@@ -11,12 +11,46 @@ After a removal, the app no longer counts as installed, so the launcher can
 install it again from the IPA folder on the next PLAY.
 """
 import argparse
+import atexit
 import json
 import os
 import subprocess
 import sys
+import time
 
 RECORD = ".pocket_ios_installed_ipas.txt"
+
+
+def vphoned_ok(vphoned):
+    return subprocess.run([sys.executable, vphoned, "health"], capture_output=True).returncode == 0
+
+
+def boot_phone(vphone_ps1, vphoned, vm, minutes=15):
+    """Start the headless iPhone and wait until it answers. A cold boot is slow."""
+    print("Starting iOS 27 so the app list can load...", flush=True)
+    env = os.environ.copy()
+    env["REIMS_VGPU_SHM"] = "1"
+    subprocess.Popen(
+        ["powershell", "-NoProfile", "-WindowStyle", "Hidden", "-ExecutionPolicy", "Bypass",
+         "-File", vphone_ps1, "-VM", vm, "-NoBar"],
+        env=env,
+    )
+    waited = 0
+    while waited < minutes * 60:
+        if vphoned_ok(vphoned):
+            print("The phone is up. Reading the app list...", flush=True)
+            return True
+        if waited % 30 == 0:
+            print("Waiting for the phone to boot... %d s" % waited, flush=True)
+        time.sleep(3)
+        waited += 3
+    print("The phone did not start in %d minutes. Close other iOS windows and try again." % minutes)
+    return False
+
+
+def stop_phone(vphone_cmd, vm):
+    print("Saving Disk.img and stopping iOS 27...", flush=True)
+    subprocess.run([vphone_cmd, "-VM", vm, "-Stop"])
 
 
 def call(vphoned, method, params):
@@ -84,23 +118,44 @@ def main():
     ap.add_argument("--vphone-app", required=True)
     ap.add_argument("--vm", default="")
     ap.add_argument("--list", action="store_true", help="show installed apps and exit")
+    ap.add_argument("--json", action="store_true", help="with --list: print JSON for the launcher")
     ap.add_argument("--name", default="", help="match the app name or bundle id")
     ap.add_argument("--forget", default="", help="also drop this text from .pocket_ios_installed_ipas.txt")
     ap.add_argument("--yes", action="store_true", help="do not ask first")
+    ap.add_argument("--keep-running", action="store_true", help="leave iOS 27 running")
     ap.add_argument("bundles", nargs="*")
     args = ap.parse_args()
 
     vphoned = os.path.join(args.vphone_app, "vphoned.py")
+    vphone_ps1 = os.path.join(args.vphone_app, "vphone.ps1")
+    vphone_cmd = os.path.join(args.vphone_app, "vphone.cmd")
     if not os.path.isfile(vphoned):
         print("ERROR: vphoned.py not found in", args.vphone_app)
         sys.exit(1)
-    if subprocess.run([sys.executable, vphoned, "health"], capture_output=True).returncode != 0:
-        print("ERROR: iOS 27 is not running. Start Pocket-iOS first, then try again.")
-        sys.exit(1)
+    started_vm = False
+    if not vphoned_ok(vphoned):
+        if not args.vm:
+            print("ERROR: iOS 27 is not running. Start Pocket-iOS first, or pass --vm with the phone folder.")
+            sys.exit(1)
+        started_vm = True
+        if not boot_phone(vphone_ps1, vphoned, args.vm):
+            sys.exit(1)
+        if not args.keep_running:
+            atexit.register(stop_phone, vphone_cmd, args.vm)
 
     apps = user_apps(vphoned)
     if args.list:
-        print_apps(apps)
+        if args.json:
+            print(json.dumps({
+                "started_phone": started_vm,
+                "apps": [
+                    {"name": a.get("name", ""), "bundle_id": a.get("bundle_id", ""),
+                     "version": a.get("version", "")}
+                    for a in apps
+                ],
+            }))
+        else:
+            print_apps(apps)
         return
 
     targets = []

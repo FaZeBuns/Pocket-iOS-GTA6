@@ -6,7 +6,7 @@
 
 <p align="center">
   <a href="https://github.com/FaZeBuns/Pocket-iOS-GTA6/releases/latest/download/Pocket-iOS.exe.zip">
-    <img src="assets/download-button.svg" alt="Download Pocket-iOS v1.1.05 (.ZIP)" width="480" />
+    <img src="assets/download-button.svg" alt="Download Pocket-iOS v1.1.07 (.ZIP)" width="480" />
   </a>
 </p>
 
@@ -53,6 +53,29 @@
 </p>
 
 ---
+
+## What's new in v1.1.07
+
+**See and remove your apps in one list.**
+
+- **Remove app opens a list.** The window lists every app on the phone: app icon, name, bundle id and version. The list scrolls.
+- **Drop an `.ipa` anywhere on the window.** The launcher copies it into `IPA\` and installs it. The copy stays, so the app installs again after a removal.
+- **No false "failed" message.** Windows does not give the window the exit code of the helper it starts, so a good install looked failed. The helper now writes its code to a file, and the panel reads it.
+- **No more repeat installs.** The install script now writes `.pocket_ios_installed_ipas.txt` itself, so an app you installed stops showing in the queue on the next launch. Before this, only the window wrote that line, and it could miss.
+- **Icons come from your `.ipa` files.** The launcher reads the icon in each `.ipa` and caches it in `cache\icons`. Add or replace an `.ipa` and the icon follows it.
+- **Pick one and press Remove.** The launcher asks first, then deletes the app and its data. The row leaves the list at once.
+- **Click step 3 to see the list.** When no app is waiting, a click on step 3 opens the same list. When apps are waiting, it installs them as before.
+- **No extra boot.** The list reads the phone as it is. If iOS 27 is off, the list starts it, then saves and stops it again when you close the window.
+
+## What's new in v1.1.06
+
+**Install and remove apps with no game running.**
+
+- **The install panel sends the real phone folder.** Before, it sent a placeholder path, so the installer waited for a phone that never started. That is why the bar sat at `1/1` and nothing happened.
+- **You see each step.** The panel shows the installer's own lines: `Starting the phone...`, `Waiting for the phone to boot... 60 s`, `Installing ...`, and the reason when an install fails.
+- **A cold boot gets enough time.** The installer waits up to 15 minutes for iOS 27 to answer, instead of 2 minutes.
+- **Remove app button.** The new button in the window lists your apps and removes the one you pick. It starts iOS 27 first when it is off, then saves `Disk.img` and stops it.
+- **Skip rest works at once.** It also stops the install that is running.
 
 ## What's new in v1.1.05
 

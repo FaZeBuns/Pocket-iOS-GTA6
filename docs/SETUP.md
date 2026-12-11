@@ -65,6 +65,8 @@ Three ways, all work:
 
 Click **step 3** to install every waiting app. You get a progress bar with the app name, a counter like `8/22`, and a **Skip rest** button.
 
+With no app waiting, a click on **step 3** shows the apps on your phone in a list you can scroll. The **Remove app** button shows the same list.
+
 PLAY also asks before it installs waiting apps, so it never looks frozen.
 
 The launcher boots iOS in the background, installs the app, and shuts iOS down so the change is saved to `Disk.img`.
@@ -72,7 +74,7 @@ The launcher boots iOS in the background, installs the app, and shuts iOS down s
 ### Reinstall or remove an app
 
 - **Reinstall one app:** drop its `.ipa` on the launcher window again, or run `IPA\Install-IPA.bat` and pick the file. A reinstall fixes an app that stopped opening. Your worlds and saves stay.
-- **Remove an app:** run `IPA\Uninstall-IPA.bat` while Pocket-iOS runs. It shows a numbered list of your apps. Type the number and press `y`. The app and its data (worlds, saves, logins) are deleted from `Disk.img`.
+- **Remove an app:** click **Remove app** in the launcher window, or run `IPA\Uninstall-IPA.bat`. It shows a numbered list of your apps. Type the number and press `y`. The app and its data (worlds, saves, logins) are deleted from `Disk.img`. iOS 27 starts by itself when it is off, then saves and stops again when the removal is done.
 - You can also run it with a name: `Uninstall-IPA.bat --name minecraft --yes`.
 
 ---

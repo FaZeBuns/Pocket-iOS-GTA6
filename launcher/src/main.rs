@@ -14,7 +14,7 @@ use std::thread;
 use std::time::Duration;
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-const VERSION: &str = "1.1.05";
+const VERSION: &str = "1.1.07";
 const RELEASES_PAGE: &str = "https://github.com/FaZeBuns/Pocket-iOS-GTA6/releases/latest";
 const RELEASE_API: &str = "https://api.github.com/repos/FaZeBuns/Pocket-iOS-GTA6/releases/latest";
 const LAUNCHER_ASSET: &str = "https://github.com/FaZeBuns/Pocket-iOS-GTA6/releases/latest/download/Pocket-iOS-Launcher.exe";
@@ -26,6 +26,7 @@ const VPHONE_RELEASES: &str = "https://github.com/atomsprout/vphone-windows/rele
 const INSTALL_PY: &str = include_str!("../../scripts/install_ipa.py");
 const PREWARM_PY: &str = include_str!("../../scripts/prewarm_pocket_ios.py");
 const UNINSTALL_PY: &str = include_str!("../../scripts/uninstall_ipa.py");
+const APP_ICONS_PY: &str = include_str!("../../scripts/app_icons.py");
 const UNINSTALL_BAT: &str = include_str!("../../IPA/Uninstall-IPA.bat");
 const BANNER_GIF: &[u8] = include_bytes!("../assets/banner.gif");
 
@@ -591,6 +592,7 @@ fn ensure_layout(root: &Path) {
         ("install_ipa.py", INSTALL_PY),
         ("prewarm_pocket_ios.py", PREWARM_PY),
         ("uninstall_ipa.py", UNINSTALL_PY),
+        ("app_icons.py", APP_ICONS_PY),
     ] {
         let path = scripts.join(name);
         let current = fs::read_to_string(&path).unwrap_or_default();
@@ -700,6 +702,25 @@ fn pick_ipa_files() -> Vec<PathBuf> {
     }
 }
 
+/// Copy a dropped or picked .ipa into the IPA folder, so it can install again later.
+fn import_ipa(root: &Path, path: &Path) -> Option<PathBuf> {
+    let ipa_dir = root.join("IPA");
+    let _ = fs::create_dir_all(&ipa_dir);
+    if path.parent() == Some(ipa_dir.as_path()) {
+        return Some(path.to_path_buf());
+    }
+    let name = path.file_name()?.to_os_string();
+    let dest = ipa_dir.join(&name);
+    if dest.is_file() {
+        let old = fs::metadata(&dest).map(|m| m.len()).ok();
+        let new = fs::metadata(path).map(|m| m.len()).ok();
+        if old.is_some() && old == new {
+            return Some(dest);
+        }
+    }
+    fs::copy(path, &dest).ok().map(|_| dest)
+}
+
 /// Install .ipa files onto Disk.img. `quiet` hides the console (auto-install).
 fn install_ipas(root: &Path, app: &str, vm: &str, ipas: &[PathBuf], keep_running: bool, quiet: bool) -> bool {
     let Some(py) = python_cmd() else {
@@ -726,6 +747,35 @@ fn install_ipas(root: &Path, app: &str, vm: &str, ipas: &[PathBuf], keep_running
         cmd.creation_flags(CREATE_NO_WINDOW);
     }
     cmd.status().map(|s| s.success()).unwrap_or(false)
+}
+
+/// Open a console window that lists the apps on the phone and removes the one you pick.
+/// The script starts the headless phone by itself when iOS 27 is not running.
+fn remove_app(root: &Path, app: &str, vm: &str) {
+    let Some(py) = python_cmd() else {
+        message_box(
+            "Python 3 is required",
+            "Pocket-iOS needs Python 3 to remove apps.\n\nInstall it from python.org (tick 'Add python.exe to PATH'), then try again.",
+        );
+        open_url("https://www.python.org/downloads/windows/");
+        return;
+    };
+    let script = root.join("scripts").join("uninstall_ipa.py");
+    let bat = root.join("pocket-ios-remove-app.cmd");
+    let body = format!(
+        "@echo off\r\ntitle Pocket-iOS - remove an app\r\n\
+         \"{py}\" \"{script}\" --vphone-app \"{app}\" --vm \"{vm}\"\r\n\
+         echo.\r\necho Close this window when you are done.\r\n\
+         pause\r\ndel \"%~f0\"\r\n",
+        py = py,
+        script = script.display(),
+        app = app,
+        vm = vm
+    );
+    if fs::write(&bat, body).is_ok() {
+        let path = bat.to_string_lossy().into_owned();
+        let _ = Command::new("cmd").args(["/C", &path]).spawn();
+    }
 }
 
 /// Returns (files to install, names skipped because virtual iOS cannot run them).
@@ -894,10 +944,19 @@ fn show_launcher_gui(
         .replace("__IPA_COUNT__", &ipa_count.to_string())
         .replace("__DROPPED__", &dropped.to_string());
 
+    // The window script is longer than a Windows command line allows (~32k), so
+    // write it to a temp file and run it with -File. The BOM makes PowerShell 5.1
+    // read it as UTF-8.
+    let gui_ps = env::temp_dir().join("pocket_ios_gui.ps1");
+    if fs::write(&gui_ps, format!("\u{feff}{ps}")).is_err() {
+        return "CANCEL".to_owned();
+    }
     let out = Command::new("powershell")
-        .args(["-NoProfile", "-STA", "-Command", &ps])
+        .args(["-NoProfile", "-STA", "-ExecutionPolicy", "Bypass", "-File"])
+        .arg(&gui_ps)
         .creation_flags(CREATE_NO_WINDOW)
         .output();
+    let _ = fs::remove_file(&gui_ps);
 
     let mut action = "CANCEL".to_owned();
     if let Ok(o) = out {
@@ -1008,6 +1067,11 @@ fn main() {
                     if chosen.is_empty() {
                         continue;
                     }
+                    // Keep a copy in IPA\ so the app installs again after a removal.
+                    let chosen: Vec<PathBuf> = chosen
+                        .iter()
+                        .map(|p| import_ipa(&root, p).unwrap_or_else(|| p.clone()))
+                        .collect();
                     match (cfg.get("VPHONE_APP").cloned(), cfg.get("VPHONE_VM").cloned()) {
                         (Some(app), Some(vm)) => {
                             install_ipas(&root, &app, &vm, &chosen, false, false);
@@ -1018,6 +1082,13 @@ fn main() {
                         ),
                     }
                 }
+                "UNINSTALL" => match (cfg.get("VPHONE_APP").cloned(), cfg.get("VPHONE_VM").cloned()) {
+                    (Some(app), Some(vm)) => remove_app(&root, &app, &vm),
+                    _ => message_box(
+                        "Set up the iOS 27 VM first",
+                        "Pocket-iOS needs the vphone runtime and a phone folder (Disk.img) before it can remove apps.\n\nPress 'Set Up iOS 27 VM'.",
+                    ),
+                },
                 "OPEN_IPA" => {
                     let _ = Command::new("explorer")
                         .arg(root.join("IPA"))
@@ -1048,7 +1119,12 @@ fn main() {
     // Dropped .ipa files -> install now with a visible window, then keep going to the game.
     if !dropped_ipas.is_empty() {
         if let (Some(app), Some(vm)) = (cfg.get("VPHONE_APP").cloned(), cfg.get("VPHONE_VM").cloned()) {
-            install_ipas(&root, &app, &vm, &dropped_ipas, true, false);
+            // Keep a copy in IPA\ so the app installs again after a removal.
+            let local: Vec<PathBuf> = dropped_ipas
+                .iter()
+                .map(|p| import_ipa(&root, p).unwrap_or_else(|| p.clone()))
+                .collect();
+            install_ipas(&root, &app, &vm, &local, true, false);
         }
     }
 
@@ -1208,6 +1284,26 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn imports_a_dropped_ipa_into_the_ipa_folder() {
+        let base = std::env::temp_dir().join(format!("pios_import_{}", std::process::id()));
+        let root = base.join("root");
+        let downloads = base.join("downloads");
+        fs::create_dir_all(&root).unwrap();
+        fs::create_dir_all(&downloads).unwrap();
+        let src = downloads.join("Game.ipa");
+        fs::write(&src, b"zipdata").unwrap();
+
+        let dest = import_ipa(&root, &src).unwrap();
+        assert_eq!(dest, root.join("IPA").join("Game.ipa"));
+        assert_eq!(fs::read(&dest).unwrap(), b"zipdata");
+        // A second drop of the same file reuses the copy.
+        assert_eq!(import_ipa(&root, &src).unwrap(), dest);
+        // A file that already sits in IPA\ is not copied onto itself.
+        assert_eq!(import_ipa(&root, &dest).unwrap(), dest);
+        let _ = fs::remove_dir_all(&base);
+    }
 
     #[test]
     fn versions_compare_numerically() {

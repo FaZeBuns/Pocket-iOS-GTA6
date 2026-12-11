@@ -17,6 +17,29 @@ import tempfile
 import time
 import zipfile
 
+RECORD = ".pocket_ios_installed_ipas.txt"
+
+
+def mark_installed(vm, ipa):
+    """Add the IPA to the phone's installed list, so the launcher stops queuing it."""
+    if not vm or not os.path.isfile(ipa):
+        return
+    key = "%s|%d" % (os.path.basename(ipa).lower(), os.path.getsize(ipa))
+    try:
+        record = os.path.join(vm, RECORD)
+        text = ""
+        if os.path.isfile(record):
+            with open(record, "r", encoding="utf-8", errors="replace") as f:
+                text = f.read()
+        if key in [x.strip() for x in text.splitlines()]:
+            return
+        with open(record, "a", encoding="utf-8") as f:
+            if text and not text.endswith("\n"):
+                f.write("\n")
+            f.write(key + "\n")
+    except OSError:
+        pass
+
 
 def fix_macho_slice(buf: bytearray, offset: int, size: int) -> bool:
     if size < 32:
@@ -102,6 +125,30 @@ def vphoned_ok(vphoned: str) -> bool:
     return subprocess.run([sys.executable, vphoned, "health"], capture_output=True).returncode == 0
 
 
+def boot_phone(vphone_ps1: str, vphoned: str, vm: str, minutes: int = 15) -> bool:
+    """Start the headless iPhone and wait until it answers. A cold boot is slow."""
+    print("Starting iOS 27 to install the app...", flush=True)
+    env = os.environ.copy()
+    env["REIMS_VGPU_SHM"] = "1"
+    subprocess.Popen(
+        ["powershell", "-NoProfile", "-WindowStyle", "Hidden", "-ExecutionPolicy", "Bypass",
+         "-File", vphone_ps1, "-VM", vm, "-NoBar"],
+        env=env,
+    )
+    waited = 0
+    limit = minutes * 60
+    while waited < limit:
+        if vphoned_ok(vphoned):
+            print("The phone is up. Starting the install...", flush=True)
+            return True
+        if waited % 30 == 0:
+            print("Waiting for the phone to boot... %d s" % waited, flush=True)
+        time.sleep(3)
+        waited += 3
+    print("The phone did not start in %d minutes. Close other iOS windows and try again." % minutes)
+    return False
+
+
 def vphoned_rpc(vphoned: str, method: str, params: dict) -> str:
     r = subprocess.run(
         [sys.executable, vphoned, "rpc", method, json.dumps(params)],
@@ -125,22 +172,11 @@ def main():
 
     started_vm = False
     if not vphoned_ok(vphoned):
-        print("Booting headless iOS 27 VM to install IPA(s)...", flush=True)
-        env = os.environ.copy()
-        env["REIMS_VGPU_SHM"] = "1"
-        subprocess.Popen(
-            ["powershell", "-NoProfile", "-WindowStyle", "Hidden", "-ExecutionPolicy", "Bypass",
-             "-File", vphone_ps1, "-VM", args.vm, "-NoBar"],
-            env=env,
-        )
         started_vm = True
-        for _ in range(45):
-            if vphoned_ok(vphoned):
-                break
-            time.sleep(3)
-        else:
-            print("ERROR: iOS 27 VM did not respond to vphoned.")
+        if not boot_phone(vphone_ps1, vphoned, args.vm):
             sys.exit(1)
+    else:
+        print("The phone is already running.", flush=True)
 
     try:
         for ipa in args.ipas:
@@ -175,6 +211,7 @@ def main():
 
             if r.returncode == 0:
                 print(f"OK: {base}", flush=True)
+                mark_installed(args.vm, ipa)
                 if is_pvz:
                     try:
                         info = json.loads(vphoned_rpc(vphoned, "apps.info", {"bundle_id": "com.buns.pvz2.hacked"}))

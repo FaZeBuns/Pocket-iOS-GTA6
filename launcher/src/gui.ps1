@@ -284,9 +284,9 @@ $script:pyVer = '__PYVER__'
 function NewLink($text, $x) {
     $b = New-Object System.Windows.Forms.Button
     $b.Text = $text
-    $b.Font = New-Object System.Drawing.Font('Segoe UI', 8)
+    $b.Font = New-Object System.Drawing.Font('Segoe UI', 7.5)
     $b.Location = New-Object System.Drawing.Point($x, 444)
-    $b.Size = New-Object System.Drawing.Size(80, 26)
+    $b.Size = New-Object System.Drawing.Size(72, 26)
     $b.FlatStyle = 'Flat'
     $b.FlatAppearance.BorderColor = $line
     $b.BackColor = [System.Drawing.Color]::FromArgb(22, 27, 40)
@@ -296,10 +296,11 @@ function NewLink($text, $x) {
 }
 
 $lnkGuide = NewLink 'Setup Guide' 16
-$lnkIpa = NewLink 'IPA Folder' 105
-$lnkRuntime = NewLink 'Runtime' 194
-$lnkUpdates = NewLink 'Updates' 283
-$lnkReleases = NewLink 'Releases' 372
+$lnkIpa = NewLink 'IPA Folder' 89
+$lnkRuntime = NewLink 'Runtime' 162
+$lnkUpdates = NewLink 'Updates' 235
+$lnkReleases = NewLink 'Releases' 308
+$lnkRemove = NewLink 'Remove app' 381
 
 # ---------- update card ----------
 $updCard = New-Object System.Windows.Forms.Panel
@@ -341,7 +342,7 @@ $btnPlay.ForeColor = $white
 $f.Controls.Add($btnPlay)
 
 $tip = New-Object System.Windows.Forms.Label
-$tip.Text = 'Drag .ipa files anywhere in this window. Drop a GTA VI folder or a Disk.img folder to fill a step.'
+$tip.Text = 'Drag .ipa files anywhere in this window. The launcher copies them to the IPA folder and installs them. Drop a GTA VI folder or a Disk.img folder to fill a step.'
 $tip.Font = New-Object System.Drawing.Font('Segoe UI', 8)
 $tip.ForeColor = $dim
 $tip.Location = New-Object System.Drawing.Point(18, 594)
@@ -502,13 +503,23 @@ function Install-Queue {
 
     $py = '__PY__'
     if (-not $py) { $py = 'python' }
+    $vmNow = $tbVm.Text
+    if (-not (HasFile $vmNow 'Disk.img')) {
+        [System.Windows.Forms.MessageBox]::Show('Set step 2 first. The installer needs the phone folder that holds Disk.img.', 'Pocket-iOS')
+        return
+    }
     $installScript = Join-Path '__ROOT__' 'scripts\install_ipa.py'
     $helper = Join-Path $env:TEMP 'pocket_ios_install_one.cmd'
-    $cmd = '"' + $py + '" "' + $installScript + '" --vphone-app "' + '__VPHONE_APP__' + '" --vm "' + '__VPHONE_VM__' + '" --keep-running "%~1"'
-    Set-Content -LiteralPath $helper -Value @('@echo off', $cmd) -Encoding ASCII
+    # The helper writes python's exit code to a file. Windows does not give the
+    # launcher the exit code of a .cmd it starts, so the panel reads this file.
+    $resultFile = Join-Path $env:TEMP 'pocket_ios_install_result.txt'
+    $cmd = '"' + $py + '" "' + $installScript + '" --vphone-app "' + '__VPHONE_APP__' + '" --vm "' + $vmNow + '" --keep-running "%~1"'
+    # %ERRORLEVEL% must be on its own line, or Windows expands it too early.
+    Set-Content -LiteralPath $helper -Value @('@echo off', $cmd, ('echo %ERRORLEVEL% > "' + $resultFile + '"')) -Encoding ASCII
 
-    $marker = Join-Path '__VPHONE_VM__' '.pocket_ios_installed_ipas.txt'
     $logPath = Join-Path '__ROOT__' 'pocket-ios.log'
+    $outLog = Join-Path $env:TEMP 'pocket_ios_install_out.txt'
+    $errLog = Join-Path $env:TEMP 'pocket_ios_install_err.txt'
 
     $btnPlay.Enabled = $false
     $prog.Visible = $true
@@ -516,7 +527,9 @@ function Install-Queue {
     $bar.Maximum = $apps.Count
     $bar.Value = 0
     $script:skipInstall = $false
+    $progNote.Text = 'Leave this window open. Apps install onto your phone and stay there.'
     $done = 0
+    $failed = @()
     [System.Windows.Forms.Application]::DoEvents()
 
     for ($i = 0; $i -lt $apps.Count; $i++) {
@@ -524,25 +537,59 @@ function Install-Queue {
         $file = $apps[$i]
         $name = Split-Path -Leaf $file
         $progTitle.Text = "INSTALLING APPS   $($i + 1)/$($apps.Count)"
-        $progDetail.Text = $name
+        $progDetail.Text = $name + "`nStarting the phone..."
         [System.Windows.Forms.Application]::DoEvents()
         try {
-            $p = Start-Process -FilePath $helper -ArgumentList ('"' + $file + '"') -WindowStyle Hidden -PassThru
+            foreach ($f in @($outLog, $errLog, $resultFile)) { Remove-Item -LiteralPath $f -Force -ErrorAction SilentlyContinue }
+            $p = Start-Process -FilePath $helper -ArgumentList ('"' + $file + '"') -WindowStyle Hidden -PassThru `
+                -RedirectStandardOutput $outLog -RedirectStandardError $errLog
+            $started = Get-Date
+            $last = ''
             while (-not $p.HasExited) {
                 [System.Windows.Forms.Application]::DoEvents()
-                Start-Sleep -Milliseconds 150
+                if ($script:skipInstall) {
+                    try { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue } catch {}
+                    break
+                }
+                if (Test-Path -LiteralPath $outLog) {
+                    try {
+                        $line = @(Get-Content -LiteralPath $outLog -Tail 1 -ErrorAction SilentlyContinue)[0]
+                        if ($line -and $line.Trim()) { $last = $line.Trim() }
+                    } catch {}
+                }
+                $secs = [int]((Get-Date) - $started).TotalSeconds
+                $show = $last
+                if (-not $show) { $show = 'Starting the phone...' }
+                $progDetail.Text = $show + "`n$secs s. Leave this window open."
+                Start-Sleep -Milliseconds 250
                 $p.Refresh()
             }
-            if ($p.ExitCode -eq 0) {
+            $p.Refresh()
+            $code = $null
+            try {
+                $raw = Get-Content -LiteralPath $resultFile -Raw -ErrorAction Stop
+                $code = [int](($raw -replace '\s', ''))
+            } catch { $code = $null }
+            $outText = ''
+            try { $outText = (Get-Content -LiteralPath $outLog -Raw -ErrorAction SilentlyContinue) } catch {}
+            if ($code -eq 0 -or ($outText -match '(?m)^OK:')) {
                 $done++
-                try {
-                    Add-Content -LiteralPath $marker -Value ($name.ToLower() + '|' + (Get-Item -LiteralPath $file).Length)
-                } catch {}
-            } else {
-                Add-Content -LiteralPath $logPath -Value ((Get-Date -Format s) + " install failed ($($p.ExitCode)): $name")
+            } elseif (-not $script:skipInstall) {
+                $failed += $name
+                $why = $last
+                $bad = [regex]::Match($outText, '(?m)^FAILED.*$')
+                if ($bad.Success) { $why = $bad.Value }
+                if (-not $why -and (Test-Path -LiteralPath $errLog)) {
+                    try { $why = (Get-Content -LiteralPath $errLog -Tail 1 -ErrorAction SilentlyContinue) -join ' ' } catch {}
+                }
+                if (-not $why) { $why = 'the installer stopped without a message' }
+                Add-Content -LiteralPath $logPath -Value ((Get-Date -Format s) + " install failed: $name - $why")
+                $progNote.Text = 'Could not install ' + $name + '. ' + $why
             }
         } catch {
-            Add-Content -LiteralPath $logPath -Value ((Get-Date -Format s) + " install error: $name")
+            $failed += $name
+            Add-Content -LiteralPath $logPath -Value ((Get-Date -Format s) + " install error: $name - $_")
+            $progNote.Text = 'Could not install ' + $name + '. ' + $_
         }
         $bar.Value = $i + 1
         $script:queueCount = [Math]::Max(0, $script:queueCount - 1)
@@ -550,13 +597,248 @@ function Install-Queue {
     }
 
     $script:droppedIpas = @()
-    $progTitle.Text = "INSTALLED $done APP(S)"
-    $progDetail.Text = 'The bar stops here when the list is done. Press PLAY when you are ready.'
+    if ($failed.Count -gt 0) {
+        $progTitle.Text = "INSTALLED $done OF $($apps.Count)"
+        $progDetail.Text = 'Failed: ' + ($failed -join ', ')
+    } else {
+        $progTitle.Text = "INSTALLED $done APP(S)"
+        $progDetail.Text = 'The bar stops here when the list is done. Press PLAY when you are ready.'
+        $progNote.Text = 'Leave this window open. Apps install onto your phone and stay there.'
+    }
     [System.Windows.Forms.Application]::DoEvents()
     Start-Sleep -Milliseconds 900
     $prog.Visible = $false
     $btnPlay.Enabled = $true
     RefreshStatus
+}
+
+# Scroll list of the apps on the phone, with a Remove button.
+function Show-InstalledApps {
+    $vmNow = $tbVm.Text
+    if (-not (HasFile $vmNow 'Disk.img')) {
+        [System.Windows.Forms.MessageBox]::Show('Set step 2 first. The phone folder must hold Disk.img.', 'Pocket-iOS')
+        return
+    }
+    if (-not (HasFile '__ROOT__' 'scripts\uninstall_ipa.py')) {
+        [System.Windows.Forms.MessageBox]::Show('The remove script is missing. Press Runtime to restore the files.', 'Pocket-iOS')
+        return
+    }
+    $py = '__PY__'
+    if (-not $py) { $py = 'python' }
+    $script:remPy = $py
+    $script:remVm = $vmNow
+    $script:remScript = Join-Path '__ROOT__' 'scripts\uninstall_ipa.py'
+    $script:remStarted = $false
+    $script:remRows = @()
+
+    $script:remOutJson = Join-Path $env:TEMP 'pocket_ios_app_list.json'
+    $script:remOutErr = Join-Path $env:TEMP 'pocket_ios_app_list_err.txt'
+    foreach ($f in @($script:remOutJson, $script:remOutErr)) { Remove-Item -LiteralPath $f -Force -ErrorAction SilentlyContinue }
+    $helper = Join-Path $env:TEMP 'pocket_ios_list_apps.cmd'
+    $cmd = '"' + $py + '" "' + $script:remScript + '" --vphone-app "' + '__VPHONE_APP__' + '" --vm "' + $vmNow + '" --list --json --keep-running'
+    Set-Content -LiteralPath $helper -Value @('@echo off', $cmd) -Encoding ASCII
+    $script:remProc = Start-Process -FilePath $helper -WindowStyle Hidden -PassThru `
+        -RedirectStandardOutput $script:remOutJson -RedirectStandardError $script:remOutErr
+
+    # Build the icon files in the background while the app list loads.
+    $script:remIconDir = Join-Path '__ROOT__' 'cache\icons'
+    $script:remIconProc = $null
+    if (HasFile '__ROOT__' 'scripts\app_icons.py') {
+        $iconHelper = Join-Path $env:TEMP 'pocket_ios_app_icons.cmd'
+        $iconCmd = '"' + $py + '" "' + (Join-Path '__ROOT__' 'scripts\app_icons.py') + '" --ipa "' + (Join-Path '__ROOT__' 'IPA') + '" --out "' + $script:remIconDir + '"'
+        Set-Content -LiteralPath $iconHelper -Value @('@echo off', $iconCmd) -Encoding ASCII
+        $script:remIconProc = Start-Process -FilePath $iconHelper -WindowStyle Hidden -PassThru
+    }
+
+    $dlg = New-Object System.Windows.Forms.Form
+    $dlg.Text = 'Installed apps on Pocket-iOS'
+    $dlg.ClientSize = New-Object System.Drawing.Size(430, 420)
+    $dlg.StartPosition = 'CenterParent'
+    $dlg.FormBorderStyle = 'FixedDialog'
+    $dlg.MaximizeBox = $false
+    $dlg.MinimizeBox = $false
+    $dlg.BackColor = [System.Drawing.Color]::FromArgb(14, 18, 28)
+    $dlg.ForeColor = $white
+
+    $t = New-Object System.Windows.Forms.Label
+    $t.Text = 'APPS ON YOUR PHONE'
+    $t.Font = New-Object System.Drawing.Font('Segoe UI', 10, [System.Drawing.FontStyle]::Bold)
+    $t.ForeColor = $cyan
+    $t.Location = New-Object System.Drawing.Point(14, 12)
+    $t.AutoSize = $true
+    $dlg.Controls.Add($t)
+
+    $hint = New-Object System.Windows.Forms.Label
+    $hint.Text = 'Pick an app, then press Remove. Its worlds, saves and logins go too.'
+    $hint.Font = New-Object System.Drawing.Font('Segoe UI', 8)
+    $hint.ForeColor = $dim
+    $hint.Location = New-Object System.Drawing.Point(14, 36)
+    $hint.Size = New-Object System.Drawing.Size(400, 32)
+    $dlg.Controls.Add($hint)
+
+    $list = New-Object System.Windows.Forms.ListBox
+    $list.Location = New-Object System.Drawing.Point(14, 70)
+    $list.Size = New-Object System.Drawing.Size(400, 260)
+    $list.Font = New-Object System.Drawing.Font('Segoe UI', 8.5)
+    $list.BackColor = [System.Drawing.Color]::FromArgb(22, 27, 40)
+    $list.ForeColor = $white
+    $list.BorderStyle = 'FixedSingle'
+    $list.DrawMode = 'OwnerDrawFixed'
+    $list.ItemHeight = 32
+    $script:remList = $list
+    $script:remBitmaps = @{}
+    $list.Add_DrawItem({
+        param($s, $e)
+        if ($e.Index -lt 0 -or $e.Index -ge $script:remRows.Count) { return }
+        $e.DrawBackground()
+        $row = $script:remRows[$e.Index]
+        $x = $e.Bounds.Left + 6
+        if ($script:remBitmaps.ContainsKey($row.Bundle)) {
+            try { $e.Graphics.DrawImage($script:remBitmaps[$row.Bundle], $x, ($e.Bounds.Top + 4), 24, 24) } catch {}
+        }
+        $sel = (($e.State -band [System.Windows.Forms.DrawItemState]::Selected) -ne 0)
+        if ($sel) { $fg = [System.Drawing.SystemColors]::HighlightText }
+        else { $fg = [System.Drawing.Color]::FromArgb(226, 232, 244) }
+        $brush = New-Object System.Drawing.SolidBrush($fg)
+        $rect = [System.Drawing.RectangleF]::new([single]($x + 32), [single]$e.Bounds.Top, [single]($e.Bounds.Width - 40), [single]$e.Bounds.Height)
+        $fmt = New-Object System.Drawing.StringFormat
+        $fmt.LineAlignment = [System.Drawing.StringAlignment]::Center
+        $fmt.Trimming = [System.Drawing.StringTrimming]::EllipsisCharacter
+        $e.Graphics.DrawString($row.Text, $e.Font, $brush, $rect, $fmt)
+        $brush.Dispose()
+        $fmt.Dispose()
+    })
+    $dlg.Controls.Add($list)
+
+    $status = New-Object System.Windows.Forms.Label
+    $status.Text = 'Reading the app list...'
+    $status.Font = New-Object System.Drawing.Font('Segoe UI', 8)
+    $status.ForeColor = [System.Drawing.Color]::FromArgb(200, 214, 236)
+    $status.Location = New-Object System.Drawing.Point(14, 336)
+    $status.Size = New-Object System.Drawing.Size(400, 32)
+    $script:remStatus = $status
+    $dlg.Controls.Add($status)
+
+    $btnRemove = New-Object System.Windows.Forms.Button
+    $btnRemove.Text = 'Remove'
+    $btnRemove.Font = New-Object System.Drawing.Font('Segoe UI', 9, [System.Drawing.FontStyle]::Bold)
+    $btnRemove.Location = New-Object System.Drawing.Point(14, 374)
+    $btnRemove.Size = New-Object System.Drawing.Size(140, 32)
+    $btnRemove.FlatStyle = 'Flat'
+    $btnRemove.FlatAppearance.BorderSize = 0
+    $btnRemove.BackColor = $orange
+    $btnRemove.ForeColor = [System.Drawing.Color]::FromArgb(26, 16, 0)
+    $btnRemove.Enabled = $false
+    $script:remRemove = $btnRemove
+    $dlg.Controls.Add($btnRemove)
+
+    $btnClose = New-Object System.Windows.Forms.Button
+    $btnClose.Text = 'Close'
+    $btnClose.Font = New-Object System.Drawing.Font('Segoe UI', 9)
+    $btnClose.Location = New-Object System.Drawing.Point(302, 374)
+    $btnClose.Size = New-Object System.Drawing.Size(112, 32)
+    $btnClose.FlatStyle = 'Flat'
+    $btnClose.FlatAppearance.BorderColor = $line
+    $btnClose.BackColor = [System.Drawing.Color]::FromArgb(24, 30, 46)
+    $btnClose.ForeColor = $white
+    $dlg.Controls.Add($btnClose)
+    $dlg.AcceptButton = $btnRemove
+    $dlg.CancelButton = $btnClose
+    $script:remDlg = $dlg
+
+    $script:remTicks = 0
+    $poll = New-Object System.Windows.Forms.Timer
+    $script:remPoll = $poll
+    $poll.Interval = 700
+    $poll.Add_Tick({
+        $script:remTicks++
+        $p = $script:remProc
+        $ip = $script:remIconProc
+        $listDone = ($p -and $p.HasExited)
+        $iconsDone = (-not $ip) -or $ip.HasExited
+        if (-not ($listDone -and $iconsDone)) {
+            $script:remStatus.Text = 'Reading the app list and icons... ' + $script:remTicks + ' s. If iOS 27 is off, it starts first.'
+            return
+        }
+        $poll.Stop()
+        $data = $null
+        try { $data = Get-Content -LiteralPath $script:remOutJson -Raw -ErrorAction Stop | ConvertFrom-Json } catch { $data = $null }
+        if (-not $data -or -not $data.apps) {
+            $why = ''
+            try { $why = (Get-Content -LiteralPath $script:remOutErr -Raw -ErrorAction SilentlyContinue) } catch {}
+            if (-not $why) { $why = 'The phone did not answer.' }
+            $script:remStatus.Text = 'Could not read the app list. ' + $why.Trim()
+            return
+        }
+        $script:remStarted = [bool]$data.started_phone
+        $script:remRows = @()
+        $script:remBitmaps = @{}
+        foreach ($a in $data.apps) {
+            $line2 = $a.name + '   -   ' + $a.bundle_id + '   ' + $a.version
+            try {
+                $png = Join-Path $script:remIconDir ($a.bundle_id + '.png')
+                if (Test-Path -LiteralPath $png) {
+                    $src = [System.Drawing.Image]::FromFile($png)
+                    $script:remBitmaps[$a.bundle_id] = [System.Drawing.Bitmap]::new($src, 24, 24)
+                    $src.Dispose()
+                }
+            } catch {}
+            $script:remRows += [pscustomobject]@{ Text = $line2; Bundle = $a.bundle_id; Name = $a.name }
+            [void]$script:remList.Items.Add($line2)
+        }
+        if ($script:remRows.Count -eq 0) {
+            $script:remStatus.Text = 'No apps found on the phone.'
+        } else {
+            $script:remStatus.Text = $script:remRows.Count.ToString() + ' app(s). Pick one, then press Remove.'
+            if ($script:remRemove) { $script:remRemove.Enabled = $true }
+        }
+    })
+    $poll.Start()
+
+    $btnRemove.Add_Click({
+        if ($script:remList.SelectedIndex -lt 0) { $script:remStatus.Text = 'Pick an app in the list first.'; return }
+        $row = $script:remRows[$script:remList.SelectedIndex]
+        $ans = [System.Windows.Forms.MessageBox]::Show(
+            'Remove ' + $row.Name + '?' + [Environment]::NewLine + [Environment]::NewLine +
+            'Its worlds, saves and logins go too. This cannot be undone.',
+            'Pocket-iOS', [System.Windows.Forms.MessageBoxButtons]::YesNo, [System.Windows.Forms.MessageBoxIcon]::Warning)
+        if ($ans -ne 'Yes') { return }
+        $rmHelper = Join-Path $env:TEMP 'pocket_ios_remove_one.cmd'
+        $rmCmd = '"' + $script:remPy + '" "' + $script:remScript + '" --vphone-app "' + '__VPHONE_APP__' + '" --vm "' + $script:remVm + '" --yes --keep-running --name "%~1"'
+        Set-Content -LiteralPath $rmHelper -Value @('@echo off', $rmCmd) -Encoding ASCII
+        $rmOut = Join-Path $env:TEMP 'pocket_ios_remove_out.txt'
+        $rmErr = Join-Path $env:TEMP 'pocket_ios_remove_err.txt'
+        foreach ($f in @($rmOut, $rmErr)) { Remove-Item -LiteralPath $f -Force -ErrorAction SilentlyContinue }
+        $rp = Start-Process -FilePath $rmHelper -ArgumentList ('"' + $row.Bundle + '"') -WindowStyle Hidden -PassThru `
+            -RedirectStandardOutput $rmOut -RedirectStandardError $rmErr
+        while (-not $rp.HasExited) {
+            [System.Windows.Forms.Application]::DoEvents()
+            Start-Sleep -Milliseconds 200
+            $rp.Refresh()
+        }
+        $rmText = ''
+        try { $rmText = (Get-Content -LiteralPath $rmOut -Raw -ErrorAction SilentlyContinue) } catch {}
+        if ($rmText -match '(?m)^\s*Removed ') {
+            $script:remList.Items.RemoveAt($script:remList.SelectedIndex)
+            $script:remRows = @($script:remRows | Where-Object { $_.Bundle -ne $row.Bundle })
+            $script:remStatus.Text = 'Removed ' + $row.Name + '. It leaves the IPA list too, so PLAY can install it again.'
+        } else {
+            $script:remStatus.Text = 'Could not remove ' + $row.Name + '. Try again while iOS 27 runs.'
+        }
+    })
+    $btnClose.Add_Click({ $script:remDlg.Close() })
+    $dlg.Add_FormClosed({
+        $script:remPoll.Stop()
+        foreach ($img in $script:remBitmaps.Values) { try { $img.Dispose() } catch {} }
+        if ($script:remStarted) {
+            $stop = Join-Path '__VPHONE_APP__' 'vphone.cmd'
+            if (Test-Path -LiteralPath $stop) {
+                Start-Process -FilePath $stop -ArgumentList ('-VM "' + $script:remVm + '" -Stop') -WindowStyle Hidden
+            }
+        }
+    })
+
+    [void]$dlg.ShowDialog()
 }
 
 # Look in the picked folder, then two folders deep, for one file.
@@ -617,7 +899,9 @@ $stepVm.Btn.Add_Click({
     elseif ($ans -eq 'No') { BrowseVm }
 })
 foreach ($c in @($stepApp.Panel, $stepApp.Title, $stepApp.Value, $stepApp.Status)) {
-    $c.Add_Click({ Install-Queue }.GetNewClosure())
+    $c.Add_Click({
+        if ($script:queueCount -gt 0 -or $script:droppedIpas.Count -gt 0) { Install-Queue } else { Show-InstalledApps }
+    })
 }
 $bApp.Add_Click({ $script:action = 'INSTALL_IPA'; $f.Close() })
 $stepPy.Panel.Add_Click({ Start-Process 'https://www.python.org/downloads/windows/' })
@@ -629,6 +913,7 @@ $lnkIpa.Add_Click({ $script:action = 'OPEN_IPA'; $f.Close() })
 $lnkRuntime.Add_Click({ $script:action = 'RUNTIME'; $f.Close() })
 $lnkUpdates.Add_Click({ $script:action = 'CHECK'; $f.Close() })
 $lnkReleases.Add_Click({ $script:action = 'RELEASES'; $f.Close() })
+$lnkRemove.Add_Click({ Show-InstalledApps })
 $btnUpdate.Add_Click({ $script:action = 'UPDATE'; $f.Close() })
 
 $btnPlay.Add_Click({
