@@ -26,6 +26,10 @@
   <a href="IPA/README.md">
     <img src="https://img.shields.io/badge/Install%20Custom%20IPAs-007AFF?style=for-the-badge&logo=apple&logoColor=white" alt="Install Custom IPAs Guide" height="36" />
   </a>
+  &nbsp;
+  <a href="https://discord.gg/dqtpCdsC9z">
+    <img src="https://img.shields.io/badge/Discord-Join%20the%20Server-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Join the Discord" height="36" />
+  </a>
 </p>
 
 <p align="center">
@@ -51,86 +55,6 @@
   <img src="assets/shot-btd6-landscape.jpg" alt="Auto 3D Landscape Mode — Bloons TD 6 on GTA VI 3D Phone" width="620" /><br/>
   <sub><b>Automatic 3D Landscape Rotation (Bloons TD 6)</b></sub>
 </p>
-
----
-
-## What's new in v1.1.08
-
-**Phone notifications as in-game popups, with the phone's own banner picture.**
-
-- **The launcher follows the phone.** On PLAY it starts `scripts\ios_notifications.py --watch --shots`. The script reads the delivered notifications of every app from `/var/mobile/Library/UserNotifications` over vphoned, writes one line per new notification to `%LOCALAPPDATA%\VIctory\ios_notifications.txt`, and saves a screenshot of the phone with the banner on it.
-- **The game shows the picture.** A new `victory-mods` module, `ios_notify`, hands the popup its picture. `buns-overlay` draws that picture in a box at the top of the screen, with no words of its own, for four seconds. It skips the popup while the phone is up.
-- **Only the banner.** The picture is the banner card itself, with a small margin: a band across almost the full width, from just below the status bar to the bottom of the card. The box fits it inside 640 x 460 pixels. iOS cuts a banner to two lines of text, so one band holds every banner. The picture is taken in time: one pass takes about 2.2 s (a 1 s wait, the unlock call and the scan), the scan reads every section in one call inside the phone, and the capture looks twice 0.45 s apart. So the banner is caught about 2.7 s after it arrives at worst. Before this change a scan alone took four seconds, and the capture waited 1.5 s more, so the banner could be gone.
-- **The phone stays unlocked.** The watcher asks the phone to unlock on every pass, so a notification always shows as a banner across the top.
-- **Newer vphone emulator (0.5.31).** The whole phone app is now v0.5.31: the scripts and the emulator. The emulator is built from the v0.5.31 source with our shared memory patch. App launches are quicker, a crash writes a record, a phone that restarts comes back, and rotate now tells iOS. The update is safe to install from **Runtime**.
-- **One popup per notification.** iOS rewrites a record two or three times as it is read, and a watcher left over from an earlier game start could double it. The watcher now skips the same words within 20 seconds, and a second watcher refuses to start. The launcher stops any old watcher before it starts a new one, and the game itself skips a repeated line, so one notification never gives two popups. The game also refuses a picture that is not banner-shaped, so a full screen picture cannot fill the box.
-- **Notify Test app (repo only).** `scripts\notifyapp` builds a small app that posts real notifications, to test the popup. It has **Send notification now**, **Send in 10 seconds** and **Send in 60 seconds**. Build it on a jailbroken iPhone with Theos (`build.sh`), then install the IPA on the phone. `scripts\idevice.py` runs commands and copies files to that iPhone over SSH. Both are in the GitHub repo, not in the zip. To test, open Notify Test, tap **Send in 10 seconds**, then swipe up from the bottom edge to show the Home screen: iOS drops a banner while the app that sent it is on screen. The app already on the phone is the earlier build, so keep the swipe up. `build.sh` builds a new app from this source, which also asks iOS to show its banner inside the app.
-- **The bundled runtime is 0.5.31, built with our patch.** The mod needs its own `qemu-system-aarch64.exe`, built from the vphone source with `patches/reims-vgpu-shm.patch` so the game can read the phone screen from shared memory. The vphone release file gives a plain QEMU without that patch, so the game shows `MISSING VPHONE FILES` and no phone picture. This release ships a QEMU built from `v0.5.31` with the patch, so it has the newer emulator fixes. To move to a newer tag, build it the same way; the steps are in **Building From Source** below.
-- **A sleeping screen.** When the phone screen is off, the first picture is black. The watcher then wakes the phone and looks again, so the picture shows the notification.
-- **Status.** A real run was checked on the phone: the Notify Test banner appeared, the watcher wrote `Notify Test|Ada: are you on` with a picture, and the banner crop came out as 836 x 194 pixels, the card only. The popup box with that picture was rendered and checked. The in-game popup itself is not checked by the build.
-
-## What's new in v1.1.07
-
-**See and remove your apps in one list.**
-
-- **Remove app opens a list.** The window lists every app on the phone: app icon, name, bundle id and version. The list scrolls.
-- **Drop an `.ipa` anywhere on the window.** The launcher copies it into `IPA\` and installs it. The copy stays, so the app installs again after a removal.
-- **No false "failed" message.** Windows does not give the window the exit code of the helper it starts, so a good install looked failed. The helper now writes its code to a file, and the panel reads it.
-- **No more repeat installs.** The install script now writes `.pocket_ios_installed_ipas.txt` itself, so an app you installed stops showing in the queue on the next launch. Before this, only the window wrote that line, and it could miss.
-- **Icons come from your `.ipa` files.** The launcher reads the icon in each `.ipa` and caches it in `cache\icons`. Add or replace an `.ipa` and the icon follows it.
-- **Pick one and press Remove.** The launcher asks first, then deletes the app and its data. The row leaves the list at once.
-- **Click step 3 to see the list.** When no app is waiting, a click on step 3 opens the same list. When apps are waiting, it installs them as before.
-- **No extra boot.** The list reads the phone as it is. If iOS 27 is off, the list starts it, then saves and stops it again when you close the window.
-
-## What's new in v1.1.06
-
-**Install and remove apps with no game running.**
-
-- **The install panel sends the real phone folder.** Before, it sent a placeholder path, so the installer waited for a phone that never started. That is why the bar sat at `1/1` and nothing happened.
-- **You see each step.** The panel shows the installer's own lines: `Starting the phone...`, `Waiting for the phone to boot... 60 s`, `Installing ...`, and the reason when an install fails.
-- **A cold boot gets enough time.** The installer waits up to 15 minutes for iOS 27 to answer, instead of 2 minutes.
-- **Remove app button.** The new button in the window lists your apps and removes the one you pick. It starts iOS 27 first when it is off, then saves `Disk.img` and stops it.
-- **Skip rest works at once.** It also stops the install that is running.
-
-## What's new in v1.1.05
-
-**Your old save is back.**
-
-- **The launcher finds your save.** It looks for `phone_arcade_save.toml` next to the exe, in the old `.bat` folders, on the Desktop, in Downloads and Documents, and in `%LOCALAPPDATA%\Pocket-iOS`. The file with the most progress wins, so high scores, coins and settings continue instead of starting again.
-- **One save for every entry point.** With no save on the PC yet, the launcher and the `.bat` files share `%LOCALAPPDATA%\Pocket-iOS\phone_arcade_save.toml`.
-- **The shared GTA VI story save.** The launcher now gives `larp.exe` a data folder and copies your BunsMod save (`%LOCALAPPDATA%\darner\data\7952987A`) into it on the first run, like the old `.bat` did. GTA VI no longer starts a new story.
-- **The log tells you which save it used.** `pocket-ios.log` has `play: phone save=...` and `play: story data=...`.
-
-**Reinstall and remove apps.**
-
-- **Remove an app.** Double-click `IPA\Uninstall-IPA.bat` while Pocket-iOS runs. It shows a numbered list of your apps, and you type the number and `y`. The app and its data (worlds, saves, logins) are deleted from `Disk.img`. Or run `Uninstall-IPA.bat --name minecraft --yes`.
-- **Install it again.** After a removal the app is no longer in `.pocket_ios_installed_ipas.txt`, so PLAY installs it again from the IPA folder.
-- **A reinstall fixes an app that stopped opening.** Drop the same `.ipa` on the launcher window again. This replaces the app files and keeps your worlds. Minecraft opened again after this.
-
-## What's new in v1.1.04
-
-**You can now see the app installs.**
-
-- **Install progress bar.** Press PLAY with waiting apps, or click step 3, and the window shows an install panel: a bar, `INSTALLING APPS 8/22`, the file name, and a **Skip rest** button.
-- **No silent wait.** PLAY asks first: install now, or play and install later. Before this, the launcher installed every queued `.ipa` with no window, so it looked frozen.
-- **`pocket-ios.log`** is written next to the exe. A game that closes early now shows a message with the exit code.
-
-- **Finds your phone for you.** The launcher now reads vphone's own phone list (`%APPDATA%\vphone-windows\vm-folder.txt`), the folder of the phone that is open right now, and nearby folders. No more `MISSING` while iOS is on your screen.
-- **Real Explorer folder picker.** Step 1 and step 2 open the Windows Explorer picker with a search box. It shows folders only. When you press **Select this folder**, the launcher scans that folder and two levels below it for `game_scarlett_master.exe` or `Disk.img`.
-- **Case does not matter.** `disk.img`, `Disk.IMG` and mixed names all count.
-
-- **Portrait setup window.** Four numbered steps — game folder, virtual iPhone, apps, Python — with a live status dot and a READY / MISSING word on every row. No flat panel of text boxes.
-- **Animated banner and live clock.** The window plays a looping neon banner, keeps the real time in the header, and pulses the status dot. The icon and the banner are drawn by `tools/make_branding.py`.
-- **New app icon.** `Pocket-iOS.exe` now carries a neon sunset iPhone icon and version info in Explorer and the taskbar.
-- **Drag & drop.** Drop `.ipa` files anywhere in the window, or on `Pocket-iOS.exe`. Drop a GTA VI folder or a `Disk.img` folder and that step fills in.
-- **Auto-install.** Any new `.ipa` in the `IPA\` folder installs on the next launch, once per file. Unsupported OpenGL ES 2.0 apps are named, not skipped in silence.
-- **Update check and one-click update.** The launcher asks GitHub for the newest release. An amber card appears with **UPDATE NOW**, which downloads the small launcher, swaps it and restarts.
-- **Runtime button.** Downloads the full 261 MB bundle to `%TEMP%`, unpacks it and copies `Pocket-iOS\*` into your folder, so a broken `bin\` is repaired.
-- **Setup Guide button.** Opens [docs/SETUP.md](docs/SETUP.md), written for a first-time user.
-- **Self-healing folder.** The launcher writes `scripts\install_ipa.py`, `scripts\prewarm_pocket_ios.py` and `IPA\README.txt` if they are absent.
-- **Privacy check.** `python scripts/check_privacy.py` reports personal paths, secrets and forbidden assets in tracked files.
-- **License clarity.** [LICENSING.md](LICENSING.md) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) say which file is MIT and which is GPL-3.0-or-later.
-- **Make your own art.** Prompts for Gemini and an import tool: [docs/BRANDING.md](docs/BRANDING.md).
 
 ---
 
@@ -251,6 +175,7 @@ The phone OS also carries a small native arcade. It is part of the runtime, not 
 - That button replaces only `Pocket-iOS.exe` (about 680 KB). It is fast and safe.
 - **Runtime Files** fetches the full bundle (`Pocket-iOS.exe.zip`, about 261 MB) and unpacks it over this folder.
 - Nothing downloads game files, Apple firmware, `Disk.img`, or `.ipa` files.
+- Release notes for every version are on the [Releases page](https://github.com/FaZeBuns/Pocket-iOS-GTA6/releases).
 
 ---
 
