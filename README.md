@@ -6,7 +6,7 @@
 
 <p align="center">
   <a href="https://github.com/FaZeBuns/Pocket-iOS-GTA6/releases/latest/download/Pocket-iOS.exe.zip">
-    <img src="assets/download-button.svg" alt="Download Pocket-iOS v1.1.07 (.ZIP)" width="480" />
+    <img src="assets/download-button.svg" alt="Download" width="480" />
   </a>
 </p>
 
@@ -53,6 +53,21 @@
 </p>
 
 ---
+
+## What's new in v1.1.08
+
+**Phone notifications as in-game popups, with the phone's own banner picture.**
+
+- **The launcher follows the phone.** On PLAY it starts `scripts\ios_notifications.py --watch --shots`. The script reads the delivered notifications of every app from `/var/mobile/Library/UserNotifications` over vphoned, writes one line per new notification to `%LOCALAPPDATA%\VIctory\ios_notifications.txt`, and saves a screenshot of the phone with the banner on it.
+- **The game shows the picture.** A new `victory-mods` module, `ios_notify`, hands the popup its picture. `buns-overlay` draws that picture in a box at the top of the screen, with no words of its own, for four seconds. It skips the popup while the phone is up.
+- **Only the banner.** The picture is the banner card itself, with a small margin: a band across almost the full width, from just below the status bar to the bottom of the card. The box fits it inside 640 x 460 pixels. iOS cuts a banner to two lines of text, so one band holds every banner. The picture is taken in time: one pass takes about 2.2 s (a 1 s wait, the unlock call and the scan), the scan reads every section in one call inside the phone, and the capture looks twice 0.45 s apart. So the banner is caught about 2.7 s after it arrives at worst. Before this change a scan alone took four seconds, and the capture waited 1.5 s more, so the banner could be gone.
+- **The phone stays unlocked.** The watcher asks the phone to unlock on every pass, so a notification always shows as a banner across the top.
+- **Newer vphone emulator (0.5.31).** The whole phone app is now v0.5.31: the scripts and the emulator. The emulator is built from the v0.5.31 source with our shared memory patch. App launches are quicker, a crash writes a record, a phone that restarts comes back, and rotate now tells iOS. The update is safe to install from **Runtime**.
+- **One popup per notification.** iOS rewrites a record two or three times as it is read, and a watcher left over from an earlier game start could double it. The watcher now skips the same words within 20 seconds, and a second watcher refuses to start. The launcher stops any old watcher before it starts a new one, and the game itself skips a repeated line, so one notification never gives two popups. The game also refuses a picture that is not banner-shaped, so a full screen picture cannot fill the box.
+- **Notify Test app (repo only).** `scripts\notifyapp` builds a small app that posts real notifications, to test the popup. It has **Send notification now**, **Send in 10 seconds** and **Send in 60 seconds**. Build it on a jailbroken iPhone with Theos (`build.sh`), then install the IPA on the phone. `scripts\idevice.py` runs commands and copies files to that iPhone over SSH. Both are in the GitHub repo, not in the zip. To test, open Notify Test, tap **Send in 10 seconds**, then swipe up from the bottom edge to show the Home screen: iOS drops a banner while the app that sent it is on screen. The app already on the phone is the earlier build, so keep the swipe up. `build.sh` builds a new app from this source, which also asks iOS to show its banner inside the app.
+- **The bundled runtime is 0.5.31, built with our patch.** The mod needs its own `qemu-system-aarch64.exe`, built from the vphone source with `patches/reims-vgpu-shm.patch` so the game can read the phone screen from shared memory. The vphone release file gives a plain QEMU without that patch, so the game shows `MISSING VPHONE FILES` and no phone picture. This release ships a QEMU built from `v0.5.31` with the patch, so it has the newer emulator fixes. To move to a newer tag, build it the same way; the steps are in **Building From Source** below.
+- **A sleeping screen.** When the phone screen is off, the first picture is black. The watcher then wakes the phone and looks again, so the picture shows the notification.
+- **Status.** A real run was checked on the phone: the Notify Test banner appeared, the watcher wrote `Notify Test|Ada: are you on` with a picture, and the banner crop came out as 836 x 194 pixels, the card only. The popup box with that picture was rendered and checked. The in-game popup itself is not checked by the build.
 
 ## What's new in v1.1.07
 
@@ -110,7 +125,7 @@
 - **Drag & drop.** Drop `.ipa` files anywhere in the window, or on `Pocket-iOS.exe`. Drop a GTA VI folder or a `Disk.img` folder and that step fills in.
 - **Auto-install.** Any new `.ipa` in the `IPA\` folder installs on the next launch, once per file. Unsupported OpenGL ES 2.0 apps are named, not skipped in silence.
 - **Update check and one-click update.** The launcher asks GitHub for the newest release. An amber card appears with **UPDATE NOW**, which downloads the small launcher, swaps it and restarts.
-- **Runtime button.** Downloads the full 259 MB bundle to `%TEMP%`, unpacks it and copies `Pocket-iOS\*` into your folder, so a broken `bin\` is repaired.
+- **Runtime button.** Downloads the full 261 MB bundle to `%TEMP%`, unpacks it and copies `Pocket-iOS\*` into your folder, so a broken `bin\` is repaired.
 - **Setup Guide button.** Opens [docs/SETUP.md](docs/SETUP.md), written for a first-time user.
 - **Self-healing folder.** The launcher writes `scripts\install_ipa.py`, `scripts\prewarm_pocket_ios.py` and `IPA\README.txt` if they are absent.
 - **Privacy check.** `python scripts/check_privacy.py` reports personal paths, secrets and forbidden assets in tracked files.
@@ -233,8 +248,8 @@ The phone OS also carries a small native arcade. It is part of the runtime, not 
 ## Updates
 
 - The launcher checks GitHub on every start. A newer tag shows **UPDATE POCKET-iOS NOW**.
-- That button replaces only `Pocket-iOS.exe` (about 600 KB). It is fast and safe.
-- **Runtime Files** fetches the full bundle (`Pocket-iOS.exe.zip`, about 259 MB) and unpacks it over this folder.
+- That button replaces only `Pocket-iOS.exe` (about 680 KB). It is fast and safe.
+- **Runtime Files** fetches the full bundle (`Pocket-iOS.exe.zip`, about 261 MB) and unpacks it over this folder.
 - Nothing downloads game files, Apple firmware, `Disk.img`, or `.ipa` files.
 
 ---
@@ -243,20 +258,25 @@ The phone OS also carries a small native arcade. It is part of the runtime, not 
 
 ### 1. Build Headless SHM `qemu-system-aarch64.exe` (`vphone-windows`)
 ```bash
-git clone --recursive https://github.com/atomsprout/vphone-windows.git
-cd vphone-windows/external/reims-vgpu
+git clone https://github.com/atomsprout/vphone-windows.git
+cd vphone-windows
+git checkout v0.5.31                       # the version this release ships
+git submodule update --init --recursive    # the submodules at that tag
+cd external/reims-vgpu
 git apply /path/to/Pocket-iOS-GTA6/patches/reims-vgpu-shm.patch
 cd ../..
-# In MSYS2 CLANG64 shell with Rust nightly (x86_64-pc-windows-gnullvm):
+# In MSYS2 CLANG64 shell with Rust on PATH (stable is enough):
+rustup target add x86_64-pc-windows-gnullvm
 bash build/build.sh --no-pgo
 ```
-Copy `_work/out/qemu-release/qemu-system-aarch64.exe` into your `vphone-runtime/app/bin/` folder.
+Copy `_work/out/qemu-release/qemu-system-aarch64.exe` into your `vphone-runtime/app/bin/` folder. The patch applies cleanly to `v0.5.31`, and that build is what this release ships. A newer tag needs the same steps and a test. The full recipe, with both Windows workarounds, is in [docs/BUILD-VPHONE.md](docs/BUILD-VPHONE.md). Two host notes: `cargo` is not on the CLANG64 path by default, so add `~/.cargo/bin` and set `USERPROFILE` before the script runs. If meson stops with `error making symbolic link` (WinError 1314), turn on **Developer Mode**, or apply `patches/qemu-no-symlinks.patch` from this repo inside `external/qemu-vphone` first: the link tree is not needed for the exe.
 
 ### 2. Build Pocket-iOS `larp.exe`
-Copy the Rust files from `src/` into your LarpCity workspace:
+Copy the Rust files from `src/` into your LarpCity workspace. Each file replaces the file of the same name, or adds a new one:
 - `src/victory-phone/` → `runtime/crates/victory-phone/src/` (`vphone_ios.rs` under `games/`)
 - `src/larp-gpu/phone_overlay.rs`, `vphone_camera.rs`, `vphone_gps.rs` → `runtime/crates/larp-gpu/src/host/`
-- `src/victory-mods/phone_bridge.rs` → `runtime/crates/victory-mods/src/phone_bridge.rs`
+- `src/victory-mods/` (`ios_notify.rs`, `lib.rs`, `pedpool.rs`, `art.rs`, `phone_bridge.rs`) → `runtime/crates/victory-mods/src/`
+- `src/buns-overlay/lib.rs` → `runtime/crates/buns-overlay/src/lib.rs`
 
 Then build:
 ```powershell

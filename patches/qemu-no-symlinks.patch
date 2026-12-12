@@ -1,0 +1,29 @@
+Subject: [PATCH] symlink-install-tree: skip the link tree when Windows denies it
+
+The QEMU build makes a bundle of soft links after configure. Windows refuses
+soft links without Developer Mode (WinError 1314), so meson stops before ninja
+runs. The exe we need does not use this link tree, so treat a denied link as
+done and carry on.
+
+Apply to the qemu-vphone source from inside it: git apply patches/qemu-no-symlinks.patch
+---
+ scripts/symlink-install-tree.py | 7 ++++++-
+ 1 file changed, 6 insertions(+), 1 deletion(-)
+
+diff --git a/scripts/symlink-install-tree.py b/scripts/symlink-install-tree.py
+--- a/scripts/symlink-install-tree.py
++++ b/scripts/symlink-install-tree.py
+@@ -28,7 +28,12 @@
+     try:
+         os.symlink(source, bundle_dest)
+     except BaseException as e:
+-        if not isinstance(e, OSError) or e.errno != errno.EEXIST:
++        # Windows without Developer Mode denies a soft link (WinError 1314).
++        # The bundle tree is not needed to build qemu-system-aarch64.exe.
++        denied = isinstance(e, OSError) and (
++            e.errno in (errno.EEXIST, errno.EACCES, errno.EPERM)
++            or getattr(e, 'winerror', None) == 1314)
++        if not denied:
+             if os.name == 'nt':
+                 print('Please enable Developer Mode to support soft link '
+                       'without Administrator permission')

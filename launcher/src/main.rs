@@ -14,7 +14,7 @@ use std::thread;
 use std::time::Duration;
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-const VERSION: &str = "1.1.07";
+const VERSION: &str = "1.1.08";
 const RELEASES_PAGE: &str = "https://github.com/FaZeBuns/Pocket-iOS-GTA6/releases/latest";
 const RELEASE_API: &str = "https://api.github.com/repos/FaZeBuns/Pocket-iOS-GTA6/releases/latest";
 const LAUNCHER_ASSET: &str = "https://github.com/FaZeBuns/Pocket-iOS-GTA6/releases/latest/download/Pocket-iOS-Launcher.exe";
@@ -27,6 +27,7 @@ const INSTALL_PY: &str = include_str!("../../scripts/install_ipa.py");
 const PREWARM_PY: &str = include_str!("../../scripts/prewarm_pocket_ios.py");
 const UNINSTALL_PY: &str = include_str!("../../scripts/uninstall_ipa.py");
 const APP_ICONS_PY: &str = include_str!("../../scripts/app_icons.py");
+const IOS_NOTIFY_PY: &str = include_str!("../../scripts/ios_notifications.py");
 const UNINSTALL_BAT: &str = include_str!("../../IPA/Uninstall-IPA.bat");
 const BANNER_GIF: &[u8] = include_bytes!("../assets/banner.gif");
 
@@ -593,6 +594,7 @@ fn ensure_layout(root: &Path) {
         ("prewarm_pocket_ios.py", PREWARM_PY),
         ("uninstall_ipa.py", UNINSTALL_PY),
         ("app_icons.py", APP_ICONS_PY),
+        ("ios_notifications.py", IOS_NOTIFY_PY),
     ] {
         let path = scripts.join(name);
         let current = fs::read_to_string(&path).unwrap_or_default();
@@ -700,6 +702,59 @@ fn pick_ipa_files() -> Vec<PathBuf> {
             .collect(),
         Err(_) => Vec::new(),
     }
+}
+
+/// Where the phone notifications go for the game to show.
+fn notify_file_path() -> PathBuf {
+    match env::var("LOCALAPPDATA") {
+        Ok(local) => Path::new(&local).join("VIctory").join("ios_notifications.txt"),
+        Err(_) => env::temp_dir().join("ios_notifications.txt"),
+    }
+}
+
+/// Stop a watcher left behind by a game that closed badly. Two watchers write
+/// every notification twice, and the game then shows two popups for one message.
+fn stop_stale_notify_watchers() {
+    let script = "Get-CimInstance Win32_Process -Filter \"Name like 'python%'\" | \
+        Where-Object { $_.CommandLine -like '*ios_notifications.py*' } | \
+        ForEach-Object { Stop-Process -Id $_.ProcessId -Force }";
+    let _ = Command::new("powershell")
+        .args(["-NoProfile", "-WindowStyle", "Hidden", "-Command", script])
+        .creation_flags(CREATE_NO_WINDOW)
+        .status();
+}
+
+/// Follow the phone's notifications and write new ones for the in-game popup.
+fn start_notify_watch(root: &Path, vphone_app: &str) -> Option<std::process::Child> {
+    let py = python_cmd()?;
+    let script = root.join("scripts").join("ios_notifications.py");
+    if !script.is_file() {
+        return None;
+    }
+    stop_stale_notify_watchers();
+    let out = notify_file_path();
+    let shots = out
+        .parent()
+        .map(|dir| dir.join("notifications"))
+        .unwrap_or_else(|| std::env::temp_dir().join("notifications"));
+    if let Some(dir) = out.parent() {
+        let _ = fs::create_dir_all(dir);
+    }
+    let _ = fs::create_dir_all(&shots);
+    // Python itself is the child, so killing it at the end of the game really
+    // stops it. Through `cmd /C` the python process outlived the game.
+    Command::new(py)
+        .arg(&script)
+        .args(["--vphone-app", vphone_app, "--watch", "--out"])
+        .arg(&out)
+        .arg("--shots")
+        .arg(&shots)
+        .creation_flags(CREATE_NO_WINDOW)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .ok()
 }
 
 /// Copy a dropped or picked .ipa into the IPA folder, so it can install again later.
@@ -1206,6 +1261,13 @@ fn main() {
         }
     }
 
+    // Let the game show the phone's notifications as popups while the phone is away.
+    let notify_out = notify_file_path();
+    let mut notify_watch = start_notify_watch(&root, &vphone_app);
+    if notify_watch.is_some() {
+        log_line(&root, &format!("play: phone notifications -> {}", notify_out.display()));
+    }
+
     // Launch GTA VI on Larp (auto-retry the intermittent frame-0 assertion).
     let larp_exe = Path::new(&larp_dir).join("larp.exe");
     let game_exe = Path::new(&game_dir).join("game_scarlett_master.exe");
@@ -1240,6 +1302,8 @@ fn main() {
             .env("POCKET_IOS_VM_DIR", &vphone_vm)
             .env("POCKET_IOS_VPHONE_APP", &vphone_app)
             .env("POCKET_IOS_VPHONE_VM", &vphone_vm)
+            // The watched notification file, read by the game for its popups.
+            .env("POCKET_IOS_NOTIFY", &notify_out)
             .creation_flags(CREATE_NO_WINDOW)
             .status();
         match status {
@@ -1275,6 +1339,11 @@ fn main() {
                 break;
             }
         }
+    }
+
+    if let Some(mut watcher) = notify_watch.take() {
+        let _ = watcher.kill();
+        let _ = watcher.wait();
     }
 
     // Cleanly shut down headless iOS 27 so APFS flushes all saves to Disk.img

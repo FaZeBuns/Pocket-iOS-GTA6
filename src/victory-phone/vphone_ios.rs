@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-// Pocket-iOS change for LarpCity (larpcity/larp, GPL-3.0-or-later). See LICENSING.md.
 //! Native Zero-Window Virtual iOS 27 (`vphone-windows` + `REIMS_VGPU_SHM`) bridge
 //! for GTA VI's real 3D in-hand smartphone.
 //!
@@ -122,12 +120,16 @@ impl VphoneIosGame {
             return;
         }
         let vm_dir = vphone_vm_dir();
-        let rt_dir = vphone_runtime_dir();
+        // The launcher gives the app folder itself; an older layout gives its parent.
+        let rt_dir = match vphone_runtime_dir() {
+            d if d.join("bin").join("qemu-system-aarch64.exe").exists() => d,
+            d => d.join("app"),
+        };
         let disk = vm_dir.join("Disk.img");
-        let qemu = rt_dir.join("app").join("bin").join("qemu-system-aarch64.exe");
+        let qemu = rt_dir.join("bin").join("qemu-system-aarch64.exe");
         let ecid_path = vm_dir.join("ecid");
         if !disk.exists() || !qemu.exists() || !ecid_path.exists() {
-            self.status_line = "MISSING vphone-ios27 IMAGE".to_owned();
+            self.status_line = format!("MISSING VPHONE FILES ({})", vm_dir.display());
             return;
         }
         let ecid = std::fs::read_to_string(ecid_path)
@@ -140,7 +142,7 @@ impl VphoneIosGame {
         self.vm_started = true;
         self.status_line = "STARTING HEADLESS iOS 27 ENGINE...".to_owned();
 
-        let vphone_ps1 = rt_dir.join("app").join("vphone.ps1");
+        let vphone_ps1 = rt_dir.join("vphone.ps1");
         let mut cmd = Command::new("powershell");
         cmd.args([
             "-NoProfile",

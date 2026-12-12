@@ -104,11 +104,21 @@ The launcher boots iOS in the background, installs the app, and shuts iOS down s
 
 ---
 
+## 6b. Phone notifications
+
+- A notification on the virtual iPhone shows in game as a small box at the top of the screen, with the phone's own banner picture, for 4 seconds.
+- The box stays away while you hold the phone up in the game.
+- The launcher keeps the phone unlocked while the game runs, so a notification shows as a banner across the top.
+- Every new notification also adds one line to `%LOCALAPPDATA%\VIctory\ios_notifications.txt`. The pictures are in `%LOCALAPPDATA%\VIctory\notifications`.
+- To send a test notification, build the small app in `scripts\notifyapp` (GitHub repo) with `build.sh`, then install its `.ipa` on the phone. Open **Notify Test**, tap **Send in 10 seconds**, then swipe up from the bottom edge to show the Home screen. iOS drops a banner while the app that sent it is on screen. The in-game popup also stays away while you hold the phone up in the game.
+
+---
+
 ## 7. Updates
 
 - The launcher asks GitHub for the newest release on every start.
 - If a newer version exists, an amber card appears with **`UPDATE NOW`**. Press it. It downloads the small launcher, swaps it and restarts.
-- **`Runtime`** downloads the full 260 MB bundle to `%TEMP%` and copies it into this folder. Use it after a big runtime update, or if `bin\larp.exe` is missing.
+- **`Runtime`** downloads the full 261 MB bundle to `%TEMP%` and copies it into this folder. Use it after a big runtime update, or if `bin\larp.exe` is missing.
 - **`Updates`** asks GitHub again.
 - **`Releases`** opens the download page in your browser.
 
