@@ -474,7 +474,7 @@ fn http_get(url: &str) -> Option<String> {
         .args([
             "-fsSL",
             "--max-time",
-            "8",
+            "4",
             "-H",
             "User-Agent: Pocket-iOS-Launcher",
             "-H",
@@ -560,6 +560,10 @@ fn runtime_is_old(root: &Path) -> bool {
 
 /// A newer release, or an old phone runtime, means the whole bundle must be replaced.
 fn auto_update_reason(root: &Path) -> Option<String> {
+    // A copy that did not finish (the phone held its exe open) tries again now.
+    if root.join("pocket-ios-update-pending.txt").is_file() {
+        return Some("unfinished update".to_owned());
+    }
     let tag = latest_tag();
     if let Some(ref t) = tag {
         if is_newer(t, VERSION) {
@@ -576,6 +580,10 @@ fn auto_update_reason(root: &Path) -> Option<String> {
 /// The launcher exits first: Windows locks a running exe, so the copy needs it gone.
 fn spawn_auto_update(root: &Path) -> bool {
     let bat = root.join("pocket-ios-auto-update.cmd");
+    // Left behind until the emulator exe in the bundle matches the installed one.
+    // A phone that was still running can lock its exe; the next start tries again.
+    let marker = root.join("pocket-ios-update-pending.txt");
+    let _ = fs::write(&marker, "update started\r\n");
     let body = format!(
         "@echo off\r\n\
          title Pocket-iOS - updating to the newest release\r\n\
@@ -597,16 +605,38 @@ fn spawn_auto_update(root: &Path) -> bool {
          if not exist \"%SRC%\\Pocket-iOS.exe\" set \"SRC=%UNPACK%\"\r\n\
          echo Copying files...\r\n\
          robocopy \"%SRC%\" \"%~dp0.\" /E /NFL /NDL /NJH /NJS /NP /R:0 /W:0\r\n\
-         rem A phone that is still running can hold the emulator exe. The rest is copied.\r\n\
+         rem Check the emulator exe: a running phone can lock it, and then it stays old.\r\n\
+         set \"MARK=%~dp0pocket-ios-update-pending.txt\"\r\n\
+         set \"NEWQ=%SRC%\\vphone-runtime\\app\\bin\\qemu-system-aarch64.exe\"\r\n\
+         set \"OLDQ=%~dp0vphone-runtime\\app\\bin\\qemu-system-aarch64.exe\"\r\n\
+         if not exist \"%NEWQ%\" goto nocmp\r\n\
+         if not exist \"%OLDQ%\" goto partial\r\n\
+         powershell -NoProfile -ExecutionPolicy Bypass -Command \"if ((Get-FileHash -Algorithm MD5 -LiteralPath '%NEWQ%').Hash -eq (Get-FileHash -Algorithm MD5 -LiteralPath '%OLDQ%').Hash) {{ exit 0 }} else {{ exit 1 }}\"\r\n\
+         if errorlevel 1 goto partial\r\n\
+         :nocmp\r\n\
+         del \"%MARK%\" >nul 2>&1\r\n\
+         rmdir /s /q \"%UNPACK%\"\r\n\
+         del /q \"%ZIP%\"\r\n\
+         echo Done. Starting Pocket-iOS.exe...\r\n\
+         start \"\" \"%~dp0Pocket-iOS.exe\"\r\n\
+         del \"%~f0\"\r\n\
+         exit /b 0\r\n\
+         :partial\r\n\
+         echo.\r\n\
+         echo  The phone is still running, so its emulator file stayed old.\r\n\
+         echo  Stop the phone, then start Pocket-iOS again to finish the update.\r\n\
+         pause\r\n\
          rmdir /s /q \"%UNPACK%\"\r\n\
          del /q \"%ZIP%\"\r\n\
          start \"\" \"%~dp0Pocket-iOS.exe\"\r\n\
          del \"%~f0\"\r\n\
-         exit /b 0\r\n\
+         exit /b 1\r\n\
          :failed\r\n\
          echo.\r\n\
          echo  The update did not finish. Starting Pocket-iOS again.\r\n\
          pause\r\n\
+         rmdir /s /q \"%UNPACK%\"\r\n\
+         del /q \"%ZIP%\"\r\n\
          start \"\" \"%~dp0Pocket-iOS.exe\"\r\n\
          del \"%~f0\"\r\n\
          exit /b 1\r\n",
