@@ -2,6 +2,8 @@
 pocket-ios.config.ini
 *.toml
 !rust-toolchain.toml
+!.cargo/config.toml
+!launcher/Cargo.toml
 *.log
 logs/
 data/

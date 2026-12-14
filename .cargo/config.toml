@@ -1,0 +1,6 @@
+# The launcher must start on a clean Windows PC. A normal MSVC build imports
+# VCRUNTIME140.dll, which a new Windows install does not have, so Windows shows
+# "VCRUNTIME140.dll was not found" and the launcher never opens.
+# Link the C runtime into the exe so Pocket-iOS.exe needs no redistributable.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

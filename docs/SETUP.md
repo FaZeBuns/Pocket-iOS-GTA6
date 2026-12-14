@@ -9,10 +9,12 @@ This guide is for a new user. Follow the steps in order. You do not need Rust, G
 | Item | Why |
 |---|---|
 | Windows 10 (19041+) or Windows 11, x64 | Runs GTA VI and the virtual iPhone |
+| Microsoft Visual C++ 2015–2022 runtime (x64) | Starts the GTA VI runtime (`larp.exe`). The launcher offers to install it on the first PLAY. |
 | A Direct3D 12 GPU with Shader Model 6.6 | Renders GTA VI and the iOS screen |
 | Your **own** GTA VI Xbox Series files (`game_scarlett_master.exe`) | The game itself |
-| Python 3 (tick **Add python.exe to PATH** when you install it) | Installs `.ipa` apps |
+| Python 3 | Installs `.ipa` apps. You do not install it yourself: click step 4 and press **SET UP** |
 | About 20 GB free disk space | iOS 27 VM, IPAs and shader cache |
+| 150 GB free on one drive (only to make the phone) | The phone maker sets up Ubuntu in WSL2 and downloads about 13.5 GB of firmware. You can remove the build environment after it to get about 60 GB back |
 | Internet (first setup only) | Apple iOS firmware download and updates |
 
 Pocket-iOS does **not** include GTA VI, Apple firmware, iOS disk images or `.ipa` files. You supply your own.
@@ -42,9 +44,11 @@ Pocket-iOS does **not** include GTA VI, Apple firmware, iOS disk images or `.ipa
 
 ## 4. Make the virtual iPhone (one time)
 
-1. Click **step 2** in the launcher, then press the **...** button on that row.
+1. Click **step 2** in the launcher, then press the **SET UP** button on that row.
 2. Choose **Yes**. The vphone window opens. Follow it:
-   - Let it download the iOS firmware from Apple (several GB).
+   - The phone needs WSL2 and **150 GB free on one drive**. It takes a few hours.
+   - If a drive is full, press **Browse...** and pick a folder on a drive with more free space.
+   - Let it download the iOS firmware from Apple (about 13.5 GB).
    - Create the VM.
    - Wait until the VM finishes. Close the window.
 3. Back in the launcher, click **step 2** and pick the folder that contains `Disk.img`.
@@ -128,9 +132,16 @@ The launcher boots iOS in the background, installs the app, and shuts iOS down s
 
 | Symptom | Fix |
 |---|---|
+| `Pocket-iOS.exe` stops with `VCRUNTIME140.dll was not found` | You have an older launcher. Download the newest `Pocket-iOS.exe`, or install the [Visual C++ 2015–2022 Redistributable (x64)](https://aka.ms/vs/17/release/vc_redist.x64.exe) |
+| GTA VI stops at once with `MSVCP140.dll` or `VCRUNTIME140.dll` missing | Install the [Visual C++ 2015–2022 Redistributable (x64)](https://aka.ms/vs/17/release/vc_redist.x64.exe). New launchers ask and install it for you |
 | Step 2 says runtime missing | Press **Runtime**, or re-extract `Pocket-iOS.exe.zip` into the same folder |
 | Step 2 says MISSING with no VM | Do step 4, or click step 2 to browse for `Disk.img` |
-| Step 4 says MISSING | Install Python 3, tick **Add python.exe to PATH**, then start the launcher again |
+| Step 4 says MISSING | Click step 4 and press **SET UP**. The launcher installs Python 3 for you |
+| The maker stops with `Windows did not raise WSL memory` | Restart Windows, then press **Start** again. The maker raises WSL memory itself. If it still stops, set `memory=12GB` under `[wsl2]` in `%USERPROFILE%\.wslconfig` and restart Windows |
+| The maker asks to restart for WSL | That is normal. The maker turns WSL on itself. Restart Windows, then press **Start** again |
+| The maker stops with `Windows could not turn on the new WSL by itself` | Open PowerShell as administrator, run `wsl --install --no-distribution --web-download`, restart, then press **Start** again |
+| The maker stops with `virtualization is not enabled` | WSL2 needs hardware virtualization. On a real PC, turn on Intel VT-x or AMD-V in the firmware settings. A virtual machine needs nested virtualization; if the host cannot do that, use a real PC |
+| Step 2 stops with `WSL step failed` | The real error is at the end of `%LOCALAPPDATA%\vphone-windows\make.log`. The `Failed to translate` lines are only warnings. Click step 2 again to resume. |
 | PLAY does nothing | Wait for the install panel, or press **Skip rest**. The log is `pocket-ios.log` next to the exe. |
 | App Store or Apple ID does not work | It cannot work on a virtual iPhone. Use decrypted `.ipa` files |
 | App installs but will not open | Reinstall the `.ipa` (drop it on the launcher again). If it still fails, remove it with `IPA\Uninstall-IPA.bat`, then install it again |

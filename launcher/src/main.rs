@@ -14,13 +14,15 @@ use std::thread;
 use std::time::Duration;
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-const VERSION: &str = "1.1.08";
+const VERSION: &str = "1.1.09";
 const RELEASES_PAGE: &str = "https://github.com/FaZeBuns/Pocket-iOS-GTA6/releases/latest";
 const RELEASE_API: &str = "https://api.github.com/repos/FaZeBuns/Pocket-iOS-GTA6/releases/latest";
 const LAUNCHER_ASSET: &str = "https://github.com/FaZeBuns/Pocket-iOS-GTA6/releases/latest/download/Pocket-iOS-Launcher.exe";
 const BUNDLE_ASSET: &str = "https://github.com/FaZeBuns/Pocket-iOS-GTA6/releases/latest/download/Pocket-iOS.exe.zip";
 const SETUP_DOC: &str = "https://github.com/FaZeBuns/Pocket-iOS-GTA6/blob/main/docs/SETUP.md";
 const VPHONE_RELEASES: &str = "https://github.com/atomsprout/vphone-windows/releases";
+const VC_REDIST_URL: &str = "https://aka.ms/vs/17/release/vc_redist.x64.exe";
+const PYTHON_URL: &str = "https://www.python.org/ftp/python/3.13.9/python-3.13.9-amd64.exe";
 
 // Fallback copies of the helper scripts, so a launcher-only download still works.
 const INSTALL_PY: &str = include_str!("../../scripts/install_ipa.py");
@@ -393,7 +395,7 @@ fn quick_detect(root: &Path, cfg: &mut HashMap<String, String>) {
     }
 }
 
-fn python_cmd() -> Option<&'static str> {
+fn python_cmd() -> Option<String> {
     for name in ["python", "py"] {
         if let Ok(o) = Command::new(name)
             .arg("--version")
@@ -403,7 +405,20 @@ fn python_cmd() -> Option<&'static str> {
             let txt = String::from_utf8_lossy(&o.stdout).to_ascii_lowercase()
                 + &String::from_utf8_lossy(&o.stderr).to_ascii_lowercase();
             if o.status.success() && txt.contains("python") {
-                return Some(if name == "py" { "py" } else { "python" });
+                return Some(name.to_owned());
+            }
+        }
+    }
+    // A Python that this launcher installed is not on our PATH until a restart.
+    if let Some(local) = env::var("LOCALAPPDATA").ok().map(PathBuf::from) {
+        for version in ["Python313", "Python312", "Python314"] {
+            let exe = local
+                .join("Programs")
+                .join("Python")
+                .join(version)
+                .join("python.exe");
+            if exe.is_file() {
+                return Some(exe.to_string_lossy().into_owned());
             }
         }
     }
@@ -573,6 +588,193 @@ fn open_url(url: &str) {
         .spawn();
 }
 
+/// A message box with Yes and No. True only when the user picks Yes.
+fn ask_yes_no(title: &str, text: &str) -> bool {
+    let ps = format!(
+        "Add-Type -AssemblyName System.Windows.Forms; \
+         if ([System.Windows.Forms.MessageBox]::Show('{}','{}', \
+         [System.Windows.Forms.MessageBoxButtons]::YesNo, \
+         [System.Windows.Forms.MessageBoxIcon]::Warning) -eq 'Yes') {{ Write-Output 'YES' }}",
+        text.replace('\'', "''"),
+        title.replace('\'', "''")
+    );
+    match Command::new("powershell")
+        .args(["-NoProfile", "-STA", "-Command", &ps])
+        .creation_flags(CREATE_NO_WINDOW)
+        .stdin(Stdio::null())
+        .output()
+    {
+        Ok(o) => String::from_utf8_lossy(&o.stdout).contains("YES"),
+        Err(_) => false,
+    }
+}
+
+/// larp.exe is built with Visual C++, so it needs the Microsoft Visual C++
+/// runtime. A clean Windows PC does not have it: the game stops at once with
+/// "VCRUNTIME140.dll was not found". Install Microsoft's redistributable once.
+fn ensure_vc_runtime(root: &Path, larp_dir: &str) -> bool {
+    let system32 = env::var("SystemRoot")
+        .map(PathBuf::from)
+        .unwrap_or_else(|_| PathBuf::from(r"C:\Windows"))
+        .join("System32");
+    // Some runtime bundles carry the runtime DLLs next to larp.exe. Windows
+    // loads those first, so the PC needs no redistributable then.
+    let beside_larp = ["vcruntime140.dll", "msvcp140.dll"]
+        .iter()
+        .all(|name| Path::new(larp_dir).join(name).is_file());
+    let vc_runtime_present = || beside_larp || system32.join("vcruntime140.dll").is_file();
+    if vc_runtime_present() {
+        return true;
+    }
+    log_line(root, "play: Visual C++ runtime missing");
+    if !ask_yes_no(
+        "One more part is needed",
+        "GTA VI needs the Microsoft Visual C++ runtime, and this PC does not have it yet.\n\n\
+         Install it now? It downloads about 25 MB from Microsoft and takes a minute.",
+    ) {
+        message_box(
+            "GTA VI cannot start without the Visual C++ runtime",
+            "Download vc_redist.x64.exe from Microsoft and run it. Then start Pocket-iOS again.\n\n\
+             https://aka.ms/vs/17/release/vc_redist.x64.exe",
+        );
+        open_url(VC_REDIST_URL);
+        return false;
+    }
+    let exe = env::temp_dir().join("vc_redist.x64.exe");
+    let _ = fs::remove_file(&exe);
+    let downloaded = Command::new(curl_bin())
+        .args([
+            "-fL",
+            "--max-time",
+            "300",
+            "-o",
+            &exe.to_string_lossy(),
+            VC_REDIST_URL,
+        ])
+        .creation_flags(CREATE_NO_WINDOW)
+        .status()
+        .map(|s| s.success())
+        .unwrap_or(false);
+    let valid = fs::read(&exe)
+        .map(|b| b.len() > 5_000_000 && b.starts_with(b"MZ"))
+        .unwrap_or(false);
+    if !downloaded || !valid {
+        let _ = fs::remove_file(&exe);
+        message_box(
+            "The download failed",
+            "Pocket-iOS could not download the Visual C++ runtime.\n\n\
+             Download vc_redist.x64.exe from Microsoft and run it, then start Pocket-iOS again.",
+        );
+        open_url(VC_REDIST_URL);
+        return false;
+    }
+    // CreateProcess cannot raise the UAC prompt, so start the installer through
+    // PowerShell's RunAs verb: Windows asks for administrator rights and waits.
+    // Exit code 3010 means it worked and a restart is wanted, not needed.
+    let ps = format!(
+        "$p = Start-Process -FilePath '{}' -ArgumentList '/install','/passive','/norestart' \
+         -Verb RunAs -Wait -PassThru; Write-Output ('CODE=' + $p.ExitCode)",
+        exe.to_string_lossy().replace('\'', "''")
+    );
+    let ran = Command::new("powershell")
+        .args(["-NoProfile", "-STA", "-Command", &ps])
+        .creation_flags(CREATE_NO_WINDOW)
+        .stdin(Stdio::null())
+        .output()
+        .map(|o| {
+            let text = String::from_utf8_lossy(&o.stdout);
+            text.contains("CODE=0") || text.contains("CODE=3010")
+        })
+        .unwrap_or(false);
+    let _ = fs::remove_file(&exe);
+    let present = vc_runtime_present();
+    log_line(root, &format!("play: Visual C++ runtime install ran={ran} present={present}"));
+    if !present {
+        message_box(
+            "The Visual C++ runtime did not install",
+            "Run vc_redist.x64.exe as administrator, then start Pocket-iOS again.\n\n\
+             https://aka.ms/vs/17/release/vc_redist.x64.exe",
+        );
+        open_url(VC_REDIST_URL);
+    }
+    present
+}
+
+/// Python 3 installs .ipa files. A new Windows PC has none, so install it here:
+/// one click, no web page, and no PATH checkbox for the user to find.
+fn ensure_python(root: &Path) -> bool {
+    if python_cmd().is_some() {
+        return true;
+    }
+    log_line(root, "python missing");
+    if !ask_yes_no(
+        "Python 3 is needed for apps",
+        "Pocket-iOS uses Python 3 to install .ipa apps.\n\n\
+         Install it now? It downloads about 28 MB from python.org and takes a minute.",
+    ) {
+        message_box(
+            "Python 3 is not installed",
+            "Install Python 3 from python.org and tick 'Add python.exe to PATH'. Then start Pocket-iOS again.\n\n\
+             https://www.python.org/downloads/windows/",
+        );
+        open_url("https://www.python.org/downloads/windows/");
+        return false;
+    }
+    let exe = env::temp_dir().join("python-3.13.9-amd64.exe");
+    let _ = fs::remove_file(&exe);
+    let downloaded = Command::new(curl_bin())
+        .args([
+            "-fL",
+            "--max-time",
+            "300",
+            "-o",
+            &exe.to_string_lossy(),
+            PYTHON_URL,
+        ])
+        .creation_flags(CREATE_NO_WINDOW)
+        .status()
+        .map(|s| s.success())
+        .unwrap_or(false);
+    let valid = fs::read(&exe)
+        .map(|b| b.len() > 10_000_000 && b.starts_with(b"MZ"))
+        .unwrap_or(false);
+    if !downloaded || !valid {
+        let _ = fs::remove_file(&exe);
+        message_box(
+            "The download failed",
+            "Pocket-iOS could not download Python 3.\n\n\
+             Install it from python.org and tick 'Add python.exe to PATH', then start Pocket-iOS again.",
+        );
+        open_url("https://www.python.org/downloads/windows/");
+        return false;
+    }
+    // A per-user install needs no administrator prompt. PrependPath sets PATH
+    // for new programs; python_cmd() also looks in the default folder.
+    let ran = Command::new(&exe)
+        .args([
+            "/passive",
+            "InstallAllUsers=0",
+            "PrependPath=1",
+            "Include_test=0",
+            "Include_launcher=1",
+        ])
+        .creation_flags(CREATE_NO_WINDOW)
+        .status()
+        .map(|s| s.success())
+        .unwrap_or(false);
+    let _ = fs::remove_file(&exe);
+    let present = python_cmd().is_some();
+    log_line(root, &format!("python install ran={ran} present={present}"));
+    if !present {
+        message_box(
+            "Python 3 did not install",
+            "Install Python 3 from python.org and tick 'Add python.exe to PATH', then start Pocket-iOS again.",
+        );
+        open_url("https://www.python.org/downloads/windows/");
+    }
+    present
+}
+
 /// Make sure the helper scripts and the IPA folder exist next to the launcher.
 fn ensure_layout(root: &Path) {
     let ipa_dir = root.join("IPA");
@@ -663,16 +865,29 @@ fn create_vm(cfg: &HashMap<String, String>) {
     if let Some(app) = cfg.get("VPHONE_APP") {
         let ps1 = Path::new(app).join("vphone.ps1");
         if ps1.is_file() {
-            let _ = Command::new("powershell")
-                .args([
-                    "-NoProfile",
-                    "-ExecutionPolicy",
-                    "Bypass",
-                    "-File",
-                    &ps1.to_string_lossy(),
-                    "-Gui",
-                ])
-                .status();
+            let mut args = vec![
+                "-NoProfile".to_string(),
+                "-ExecutionPolicy".to_string(),
+                "Bypass".to_string(),
+                "-File".to_string(),
+                ps1.to_string_lossy().into_owned(),
+                "-Gui".to_string(),
+            ];
+            // Older runtimes have no -MakePhone. Pass it only when the script knows it.
+            if fs::read_to_string(&ps1).is_ok_and(|text| text.contains("MakePhone")) {
+                args.push("-MakePhone".to_string());
+            }
+            let ok = Command::new("powershell")
+                .args(&args)
+                .status()
+                .is_ok_and(|status| status.success());
+            if ok {
+                return;
+            }
+            message_box(
+                "The phone maker did not start",
+                "Windows PowerShell could not open the phone maker. Install the full Pocket-iOS zip again, then press step 2 again.",
+            );
             return;
         }
     }
@@ -778,12 +993,11 @@ fn import_ipa(root: &Path, path: &Path) -> Option<PathBuf> {
 
 /// Install .ipa files onto Disk.img. `quiet` hides the console (auto-install).
 fn install_ipas(root: &Path, app: &str, vm: &str, ipas: &[PathBuf], keep_running: bool, quiet: bool) -> bool {
+    // A dropped .ipa must work on a fresh PC too, so offer the same install.
+    if !ensure_python(root) {
+        return false;
+    }
     let Some(py) = python_cmd() else {
-        message_box(
-            "Python 3 is required",
-            "Pocket-iOS needs Python 3 to install .ipa apps.\n\nInstall it from python.org (tick 'Add python.exe to PATH'), then try again.",
-        );
-        open_url("https://www.python.org/downloads/windows/");
         return false;
     };
     let script = root.join("scripts").join("install_ipa.py");
@@ -807,12 +1021,10 @@ fn install_ipas(root: &Path, app: &str, vm: &str, ipas: &[PathBuf], keep_running
 /// Open a console window that lists the apps on the phone and removes the one you pick.
 /// The script starts the headless phone by itself when iOS 27 is not running.
 fn remove_app(root: &Path, app: &str, vm: &str) {
+    if !ensure_python(root) {
+        return;
+    }
     let Some(py) = python_cmd() else {
-        message_box(
-            "Python 3 is required",
-            "Pocket-iOS needs Python 3 to remove apps.\n\nInstall it from python.org (tick 'Add python.exe to PATH'), then try again.",
-        );
-        open_url("https://www.python.org/downloads/windows/");
         return;
     };
     let script = root.join("scripts").join("uninstall_ipa.py");
@@ -992,7 +1204,7 @@ fn show_launcher_gui(
         .replace("__QUEUE__", &esc(&queue_file.to_string_lossy()))
         .replace("__QUEUE_COUNT__", &queue.len().to_string())
         .replace("__VPHONE_APP__", &esc(cfg.get("VPHONE_APP").map(String::as_str).unwrap_or("")))
-        .replace("__PY__", python_cmd().unwrap_or("python"))
+        .replace("__PY__", &python_cmd().unwrap_or_else(|| "python".to_owned()))
         .replace("__PYVER__", &python_version().unwrap_or_else(|| "3".to_owned()))
         .replace("__BANNER__", &esc(&banner.to_string_lossy()))
         .replace("__EXE__", &esc(&exe.to_string_lossy()))
@@ -1150,6 +1362,9 @@ fn main() {
                         .creation_flags(CREATE_NO_WINDOW)
                         .spawn();
                 }
+                "INSTALL_PYTHON" => {
+                    ensure_python(&root);
+                }
                 "GUIDE" => open_url(SETUP_DOC),
                 "RELEASES" => open_url(RELEASES_PAGE),
                 "RUNTIME" => download_runtime(&root),
@@ -1238,6 +1453,12 @@ fn main() {
     let story_data = story_data_dir(&root);
     log_line(&root, &format!("play: phone save={phone_save}"));
     log_line(&root, &format!("play: story data={}", story_data.display()));
+
+    // larp.exe stops on a clean PC without the Visual C++ runtime. Get it first,
+    // so the user reads one clear prompt and not a DLL error.
+    if !ensure_vc_runtime(&root, &larp_dir) {
+        return;
+    }
 
     // Pre-boot & auto-unlock headless iOS 27 in parallel while GTA VI loads!
     start_headless_ios(&vphone_app, &vphone_vm);

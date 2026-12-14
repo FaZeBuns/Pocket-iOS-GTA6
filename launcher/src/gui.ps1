@@ -224,16 +224,16 @@ function NewStep($y, $num, $title, $hint) {
     $s.Text = 'MISSING'
     $s.Font = New-Object System.Drawing.Font('Segoe UI', 8.5, [System.Drawing.FontStyle]::Bold)
     $s.ForeColor = $orange
-    $s.Location = New-Object System.Drawing.Point(292, 12)
+    $s.Location = New-Object System.Drawing.Point(284, 12)
     $s.Size = New-Object System.Drawing.Size(74, 20)
     $s.TextAlign = 'MiddleRight'
     $p.Controls.Add($s)
 
     $b = New-Object System.Windows.Forms.Button
-    $b.Text = '...'
-    $b.Font = New-Object System.Drawing.Font('Segoe UI', 9, [System.Drawing.FontStyle]::Bold)
-    $b.Location = New-Object System.Drawing.Point(374, 8)
-    $b.Size = New-Object System.Drawing.Size(54, 28)
+    $b.Text = 'SET UP'
+    $b.Font = New-Object System.Drawing.Font('Segoe UI', 8.5, [System.Drawing.FontStyle]::Bold)
+    $b.Location = New-Object System.Drawing.Point(366, 8)
+    $b.Size = New-Object System.Drawing.Size(62, 28)
     $b.FlatStyle = 'Flat'
     $b.FlatAppearance.BorderColor = $line
     $b.BackColor = [System.Drawing.Color]::FromArgb(26, 32, 48)
@@ -418,9 +418,20 @@ function SetRow($row, $ok, $value) {
     if ($ok) {
         $row.Status.Text = 'READY'
         $row.Status.ForeColor = $green
+        # Done: the small ... button, for a browse or a change.
+        $row.Btn.Text = '...'
+        $row.Btn.BackColor = [System.Drawing.Color]::FromArgb(26, 32, 48)
+        $row.Btn.ForeColor = $white
+        $row.Btn.FlatAppearance.BorderSize = 1
+        $row.Btn.FlatAppearance.BorderColor = $line
     } else {
         $row.Status.Text = 'MISSING'
         $row.Status.ForeColor = $orange
+        # Missing: a green SET UP button, so the next thing to do is clear.
+        $row.Btn.Text = 'SET UP'
+        $row.Btn.BackColor = $green
+        $row.Btn.ForeColor = [System.Drawing.Color]::FromArgb(6, 40, 18)
+        $row.Btn.FlatAppearance.BorderSize = 0
     }
     $row.Value.Text = $value
 }
@@ -433,10 +444,10 @@ function RefreshStatus() {
     $lOk = HasFile '__ROOT__' 'bin\larp.exe'
     $apps = __IPA_COUNT__
 
-    if ($gOk) { SetRow $stepGame $true $game } else { SetRow $stepGame $false 'Click this step to pick the folder with game_scarlett_master.exe' }
+    if ($gOk) { SetRow $stepGame $true $game } else { SetRow $stepGame $false 'About 350 GB. Click to pick the folder with the game' }
 
     $vmText = $vm
-    if (-not $vOk) { $vmText = 'Click to browse, or ... to make a new VM' }
+    if (-not $vOk) { $vmText = 'Needs 150 GB free. Click to browse, or SET UP to make one' }
     SetRow $stepVm $vOk $vmText
 
     $appText = "$apps app(s) in IPA\ folder"
@@ -450,7 +461,7 @@ function RefreshStatus() {
         $stepApp.Value.Text = $appText
     }
 
-    if ($script:pyOk) { SetRow $stepPy $true ('Python ' + $script:pyVer) } else { SetRow $stepPy $false 'Install Python 3 and tick Add to PATH' }
+    if ($script:pyOk) { SetRow $stepPy $true ('Python ' + $script:pyVer) } else { SetRow $stepPy $false 'Click SET UP to install Python 3' }
 
     $missing = 0
     if (-not $gOk) { $missing++ }
@@ -596,7 +607,8 @@ function Install-Queue {
         [System.Windows.Forms.Application]::DoEvents()
     }
 
-    $script:droppedIpas = @()
+    # Keep the rows in step: the set-up buttons hide once a step is ready.
+    RefreshStatus
     if ($failed.Count -gt 0) {
         $progTitle.Text = "INSTALLED $done OF $($apps.Count)"
         $progDetail.Text = 'Failed: ' + ($failed -join ', ')
@@ -889,6 +901,8 @@ foreach ($c in @($stepVm.Panel, $stepVm.Title, $stepVm.Value, $stepVm.Status)) {
 $stepVm.Btn.Add_Click({
     $ans = [System.Windows.Forms.MessageBox]::Show(
         'Do you want to make a new iOS 27 VM now?' + [Environment]::NewLine + [Environment]::NewLine +
+        'It needs WSL2, 150 GB free on one drive and a few hours.' + [Environment]::NewLine +
+        'Windows may ask for a restart. That is normal: restart, then press Start again.' + [Environment]::NewLine + [Environment]::NewLine +
         'Yes  = open the guided VM maker (downloads the iOS firmware from Apple)' + [Environment]::NewLine +
         'No   = browse for a folder that already has Disk.img',
         'Pocket-iOS step 2',
@@ -904,9 +918,14 @@ foreach ($c in @($stepApp.Panel, $stepApp.Title, $stepApp.Value, $stepApp.Status
     })
 }
 $bApp.Add_Click({ $script:action = 'INSTALL_IPA'; $f.Close() })
-$stepPy.Panel.Add_Click({ Start-Process 'https://www.python.org/downloads/windows/' })
-$stepPy.Title.Add_Click({ Start-Process 'https://www.python.org/downloads/windows/' })
-$stepPy.Btn.Add_Click({ Start-Process 'https://www.python.org/downloads/windows/' })
+# Step 4 installs Python 3 for the user. No web page and no PATH checkbox.
+foreach ($c in @($stepPy.Panel, $stepPy.Title, $stepPy.Status, $stepPy.Btn)) {
+    $c.Add_Click({
+        if ($script:pyOk) { return }
+        $script:action = 'INSTALL_PYTHON'
+        $f.Close()
+    })
+}
 
 $lnkGuide.Add_Click({ $script:action = 'GUIDE'; $f.Close() })
 $lnkIpa.Add_Click({ $script:action = 'OPEN_IPA'; $f.Close() })

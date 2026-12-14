@@ -1,0 +1,13 @@
+[package]
+name = "pocket-ios"
+version = "1.1.9"
+edition = "2021"
+
+[[bin]]
+name = "Pocket-iOS"
+path = "src/main.rs"
+
+[profile.release]
+opt-level = "z"
+lto = true
+strip = true

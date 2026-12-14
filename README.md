@@ -62,7 +62,7 @@
 
 1. **Download** `Pocket-iOS.exe.zip` with the green button, then extract it to a folder such as `C:\Pocket-iOS`. Keep the folders `bin\`, `vphone-runtime\`, `IPA\` and `scripts\` next to the exe.
 2. **Run `Pocket-iOS.exe`.** Pick the folder that contains **`game_scarlett_master.exe`**.
-3. **Make the virtual iPhone.** Click step 2 and press **...**, then **Yes**. The vphone window downloads the iOS firmware from Apple and creates your VM. Point step 2 at the folder with `Disk.img`.
+3. **Make the virtual iPhone.** Click step 2 and press **SET UP**, then **Yes**. The vphone window downloads the iOS firmware from Apple and creates your VM. Point step 2 at the folder with `Disk.img`.
 4. **Add apps.** Drag decrypted `.ipa` files onto the window, or press **+ IPA**. They install on the next launch.
 5. **Press `PLAY POCKET-iOS`.** In game, press **`Up Arrow`** to take out the phone, then open the **`POCKET-iOS`** icon.
 
@@ -73,10 +73,12 @@ Full details, controls and fixes: **[docs/SETUP.md](docs/SETUP.md)**.
 | Need | Detail |
 |---|---|
 | Windows 10 (19041+) / 11, x64 | With a Direct3D 12 GPU (Shader Model 6.6) |
+| Microsoft Visual C++ 2015–2022 runtime (x64) | `larp.exe` needs it. The launcher offers to install it on the first PLAY |
 | Your own GTA VI Xbox Series files | `game_scarlett_master.exe` in the folder you pick |
 | Virtual iPhone VM (`Disk.img`) | Made once by the built-in vphone VM creator |
-| Python 3 on PATH | For `.ipa` installs |
+| Python 3 | For `.ipa` installs. The launcher installs it for you (step 4) |
 | ~20 GB free space | VM, apps, shader cache |
+| 150 GB free on one drive (one time) | The phone maker sets up WSL2 and downloads about 13.5 GB of firmware |
 
 ---
 
@@ -172,7 +174,7 @@ The phone OS also carries a small native arcade. It is part of the runtime, not 
 ## Updates
 
 - The launcher checks GitHub on every start. A newer tag shows **UPDATE POCKET-iOS NOW**.
-- That button replaces only `Pocket-iOS.exe` (about 680 KB). It is fast and safe.
+- That button replaces only `Pocket-iOS.exe` (under 1 MB). It is fast and safe.
 - **Runtime Files** fetches the full bundle (`Pocket-iOS.exe.zip`, about 261 MB) and unpacks it over this folder.
 - Nothing downloads game files, Apple firmware, `Disk.img`, or `.ipa` files.
 - Release notes for every version are on the [Releases page](https://github.com/FaZeBuns/Pocket-iOS-GTA6/releases).
@@ -185,7 +187,7 @@ The phone OS also carries a small native arcade. It is part of the runtime, not 
 ```bash
 git clone https://github.com/atomsprout/vphone-windows.git
 cd vphone-windows
-git checkout v0.5.31                       # the version this release ships
+git checkout v0.5.37                       # the version this release ships
 git submodule update --init --recursive    # the submodules at that tag
 cd external/reims-vgpu
 git apply /path/to/Pocket-iOS-GTA6/patches/reims-vgpu-shm.patch
@@ -194,7 +196,7 @@ cd ../..
 rustup target add x86_64-pc-windows-gnullvm
 bash build/build.sh --no-pgo
 ```
-Copy `_work/out/qemu-release/qemu-system-aarch64.exe` into your `vphone-runtime/app/bin/` folder. The patch applies cleanly to `v0.5.31`, and that build is what this release ships. A newer tag needs the same steps and a test. The full recipe, with both Windows workarounds, is in [docs/BUILD-VPHONE.md](docs/BUILD-VPHONE.md). Two host notes: `cargo` is not on the CLANG64 path by default, so add `~/.cargo/bin` and set `USERPROFILE` before the script runs. If meson stops with `error making symbolic link` (WinError 1314), turn on **Developer Mode**, or apply `patches/qemu-no-symlinks.patch` from this repo inside `external/qemu-vphone` first: the link tree is not needed for the exe.
+Copy `_work/out/qemu-release/qemu-system-aarch64.exe` into your `vphone-runtime/app/bin/` folder. Also copy `vcruntime140.dll`, `vcruntime140_1.dll` and `msvcp140.dll` next to `bin\larp.exe`: `larp.exe` needs the Visual C++ runtime, and the DLLs beside it save every user a 25 MB install. The patch applies with `git apply --3way` to `v0.5.37`, and that build is what this release ships. A newer tag needs the same steps and a test. The full recipe, with both Windows workarounds, is in [docs/BUILD-VPHONE.md](docs/BUILD-VPHONE.md). Two host notes: `cargo` is not on the CLANG64 path by default, so add `~/.cargo/bin` and set `USERPROFILE` before the script runs. If meson stops with `error making symbolic link` (WinError 1314), turn on **Developer Mode**, or apply `patches/qemu-no-symlinks.patch` from this repo inside `external/qemu-vphone` first: the link tree is not needed for the exe.
 
 ### 2. Build Pocket-iOS `larp.exe`
 Copy the Rust files from `src/` into your LarpCity workspace. Each file replaces the file of the same name, or adds a new one:
@@ -214,6 +216,7 @@ cd launcher
 cargo build --release
 # target\release\Pocket-iOS.exe
 ```
+`.cargo/config.toml` in the repo root links the C runtime into the exe (`+crt-static`), so `Pocket-iOS.exe` opens on a PC with no Visual C++ Redistributable. Build from inside this repo so Cargo finds that file.
 
 ### 4. Draw the icon and banner (optional)
 ```powershell
@@ -247,9 +250,16 @@ cargo test --release --manifest-path launcher/Cargo.toml
 | Step 2 says MISSING but the iPhone is open | Update to v1.1.03 or later: it reads the phone folder from vphone itself. |
 | `RUNTIME FILES MISSING` pill | Press **Runtime**, or extract `Pocket-iOS.exe.zip` into the same folder |
 | `[ MISS ] Virtual iPhone` | Press **Set Up iOS 27 VM**, then browse to the folder with `Disk.img` |
-| `[ MISS ] Python 3` | Install Python 3 and tick **Add python.exe to PATH** |
+| `[ MISS ] Python 3` | Click step 4 and press **SET UP**. The launcher installs Python 3 |
 | SmartScreen warning | The launcher is unsigned. Choose **More info** → **Run anyway** |
+| `Pocket-iOS.exe` stops with `VCRUNTIME140.dll was not found` | Older launcher. Download the newest one, or install the [Visual C++ 2015–2022 Redistributable (x64)](https://aka.ms/vs/17/release/vc_redist.x64.exe) |
+| GTA VI stops with `MSVCP140.dll` or `VCRUNTIME140.dll` missing | Install the [Visual C++ 2015–2022 Redistributable (x64)](https://aka.ms/vs/17/release/vc_redist.x64.exe) |
 | Update check fails | You can still play. Press **Releases Page** to update by hand |
+| The maker stops with `Windows did not raise WSL memory` | Restart Windows, then press **Start** again. The maker raises WSL memory itself. If it still stops, set `memory=12GB` under `[wsl2]` in `%USERPROFILE%\.wslconfig` and restart Windows |
+| The maker asks to restart for WSL | That is normal. The maker turns WSL on itself. Restart Windows, then press **Start** again |
+| The maker stops with `Windows could not turn on the new WSL by itself` | Open PowerShell as administrator, run `wsl --install --no-distribution --web-download`, restart, then press **Start** again |
+| The maker stops with `virtualization is not enabled` | WSL2 needs hardware virtualization. Turn on Intel VT-x or AMD-V in the firmware settings. A virtual machine needs nested virtualization; if it cannot do that, use a real PC |
+| The vphone window stops with `WSL step failed` | Read the last lines of `%LOCALAPPDATA%\vphone-windows\make.log`. The `Failed to translate` lines are only warnings. Start the maker again to resume. |
 | App installs but does not open | The app needs the App Store or hardware security. Try another app |
 
 More fixes: [docs/SETUP.md](docs/SETUP.md).
