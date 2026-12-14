@@ -24,7 +24,7 @@ Pocket-iOS does **not** include GTA VI, Apple firmware, iOS disk images or `.ipa
 ## 2. Download and extract
 
 1. Download **`Pocket-iOS.exe.zip`** (about 260 MB) from [Releases](https://github.com/FaZeBuns/Pocket-iOS-GTA6/releases/latest).
-2. Extract it. You get one folder, for example `C:\Pocket-iOS`.
+2. Right-click the zip > **Extract All** > `C:\`. You get one folder, `C:\Pocket-iOS`, with `Pocket-iOS.exe` inside it.
 3. Keep these folders together. `Pocket-iOS.exe` needs them:
    - `bin\` — GTA VI runtime (`larp.exe`, DirectX 12 DLLs, shaders)
    - `vphone-runtime\` — the iOS 27 machine (`qemu-system-aarch64.exe`, scripts)

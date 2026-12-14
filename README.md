@@ -60,7 +60,7 @@
 
 ## Quick Start (from zero)
 
-1. **Download** `Pocket-iOS.exe.zip` with the green button, then extract it to a folder such as `C:\Pocket-iOS`. Keep the folders `bin\`, `vphone-runtime\`, `IPA\` and `scripts\` next to the exe.
+1. **Download** `Pocket-iOS.exe.zip` with the green button. Right-click it > **Extract All** > `C:\` (Windows adds the `Pocket-iOS` folder). You get `C:\Pocket-iOS\Pocket-iOS.exe`. Keep the folders `bin\`, `vphone-runtime\`, `IPA\` and `scripts\` next to the exe.
 2. **Run `Pocket-iOS.exe`.** Pick the folder that contains **`game_scarlett_master.exe`**.
 3. **Make the virtual iPhone.** Click step 2 and press **SET UP**, then **Yes**. The vphone window downloads the iOS firmware from Apple and creates your VM. Point step 2 at the folder with `Disk.img`.
 4. **Add apps.** Drag decrypted `.ipa` files onto the window, or press **+ IPA**. They install on the next launch.
@@ -196,7 +196,7 @@ cd ../..
 rustup target add x86_64-pc-windows-gnullvm
 bash build/build.sh --no-pgo
 ```
-Copy `_work/out/qemu-release/qemu-system-aarch64.exe` into your `vphone-runtime/app/bin/` folder. Also copy `vcruntime140.dll`, `vcruntime140_1.dll` and `msvcp140.dll` next to `bin\larp.exe`: `larp.exe` needs the Visual C++ runtime, and the DLLs beside it save every user a 25 MB install. The patch applies with `git apply --3way` to `v0.5.37`, and that build is what this release ships. A newer tag needs the same steps and a test. The full recipe, with both Windows workarounds, is in [docs/BUILD-VPHONE.md](docs/BUILD-VPHONE.md). Two host notes: `cargo` is not on the CLANG64 path by default, so add `~/.cargo/bin` and set `USERPROFILE` before the script runs. If meson stops with `error making symbolic link` (WinError 1314), turn on **Developer Mode**, or apply `patches/qemu-no-symlinks.patch` from this repo inside `external/qemu-vphone` first: the link tree is not needed for the exe.
+Copy `_work/out/qemu-release/qemu-system-aarch64.exe` into your `vphone-runtime/app/bin/` folder. `bin\larp.exe` needs the Visual C++ runtime; the launcher offers to install it on the first PLAY. The patch applies with `git apply --3way` to `v0.5.37`, and that build is what this release ships. A newer tag needs the same steps and a test. The full recipe, with both Windows workarounds, is in [docs/BUILD-VPHONE.md](docs/BUILD-VPHONE.md). Two host notes: `cargo` is not on the CLANG64 path by default, so add `~/.cargo/bin` and set `USERPROFILE` before the script runs. If meson stops with `error making symbolic link` (WinError 1314), turn on **Developer Mode**, or apply `patches/qemu-no-symlinks.patch` from this repo inside `external/qemu-vphone` first: the link tree is not needed for the exe.
 
 ### 2. Build Pocket-iOS `larp.exe`
 Copy the Rust files from `src/` into your LarpCity workspace. Each file replaces the file of the same name, or adds a new one:
