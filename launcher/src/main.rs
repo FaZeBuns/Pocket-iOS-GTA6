@@ -14,7 +14,9 @@ use std::thread;
 use std::time::Duration;
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-const VERSION: &str = "1.1.09";
+const VERSION: &str = "1.1.10";
+// The vphone app files this launcher ships. A folder with another version updates itself.
+const RUNTIME_VERSION: &str = "0.5.40";
 const RELEASES_PAGE: &str = "https://github.com/FaZeBuns/Pocket-iOS-GTA6/releases/latest";
 const RELEASE_API: &str = "https://api.github.com/repos/FaZeBuns/Pocket-iOS-GTA6/releases/latest";
 const LAUNCHER_ASSET: &str = "https://github.com/FaZeBuns/Pocket-iOS-GTA6/releases/latest/download/Pocket-iOS-Launcher.exe";
@@ -542,6 +544,84 @@ fn run_update_check() {
     write_update_state(&state);
 }
 
+fn latest_tag() -> Option<String> {
+    let json = http_get(RELEASE_API)?;
+    json_string_field(&json, "tag_name")
+}
+
+/// True when the installed phone scripts are not the ones this launcher ships.
+fn runtime_is_old(root: &Path) -> bool {
+    let path = root.join("vphone-runtime").join("app").join("VERSION");
+    match fs::read_to_string(path) {
+        Ok(text) => !text.trim().starts_with(RUNTIME_VERSION),
+        Err(_) => true,
+    }
+}
+
+/// A newer release, or an old phone runtime, means the whole bundle must be replaced.
+fn auto_update_reason(root: &Path) -> Option<String> {
+    let tag = latest_tag();
+    if let Some(ref t) = tag {
+        if is_newer(t, VERSION) {
+            return Some(t.clone());
+        }
+    }
+    if runtime_is_old(root) {
+        return Some(tag.unwrap_or_else(|| "runtime".to_owned()));
+    }
+    None
+}
+
+/// Download the full bundle and copy it over this folder, then start the new exe.
+/// The launcher exits first: Windows locks a running exe, so the copy needs it gone.
+fn spawn_auto_update(root: &Path) -> bool {
+    let bat = root.join("pocket-ios-auto-update.cmd");
+    let body = format!(
+        "@echo off\r\n\
+         title Pocket-iOS - updating to the newest release\r\n\
+         echo.\r\n\
+         echo  Downloading the newest Pocket-iOS files from GitHub.\r\n\
+         echo  The launcher starts again when it is done. Your game files and phone stay.\r\n\
+         echo.\r\n\
+         ping -n 4 127.0.0.1 >nul\r\n\
+         taskkill /f /im Pocket-iOS.exe >nul 2>&1\r\n\
+         set \"ZIP=%TEMP%\\Pocket-iOS.exe.zip\"\r\n\
+         set \"UNPACK=%TEMP%\\pios-bundle\"\r\n\
+         curl.exe -fL --progress-bar -o \"%ZIP%\" \"{url}\"\r\n\
+         if errorlevel 1 goto failed\r\n\
+         if exist \"%UNPACK%\" rmdir /s /q \"%UNPACK%\"\r\n\
+         echo Unpacking...\r\n\
+         powershell -NoProfile -ExecutionPolicy Bypass -Command \"Expand-Archive -Force -LiteralPath '%ZIP%' -DestinationPath '%UNPACK%'\"\r\n\
+         if errorlevel 1 goto failed\r\n\
+         set \"SRC=%UNPACK%\\Pocket-iOS\"\r\n\
+         if not exist \"%SRC%\\Pocket-iOS.exe\" set \"SRC=%UNPACK%\"\r\n\
+         echo Copying files...\r\n\
+         robocopy \"%SRC%\" \"%~dp0.\" /E /NFL /NDL /NJH /NJS /NP /R:0 /W:0\r\n\
+         rem A phone that is still running can hold the emulator exe. The rest is copied.\r\n\
+         rmdir /s /q \"%UNPACK%\"\r\n\
+         del /q \"%ZIP%\"\r\n\
+         start \"\" \"%~dp0Pocket-iOS.exe\"\r\n\
+         del \"%~f0\"\r\n\
+         exit /b 0\r\n\
+         :failed\r\n\
+         echo.\r\n\
+         echo  The update did not finish. Starting Pocket-iOS again.\r\n\
+         pause\r\n\
+         start \"\" \"%~dp0Pocket-iOS.exe\"\r\n\
+         del \"%~f0\"\r\n\
+         exit /b 1\r\n",
+        url = BUNDLE_ASSET
+    );
+    if fs::write(&bat, body).is_err() {
+        return false;
+    }
+    Command::new("cmd")
+        .args(["/C", &bat.to_string_lossy()])
+        .spawn()
+        .is_ok()
+}
+
+#[allow(dead_code)]
 fn latest_tag_cached() -> Option<String> {
     let text = fs::read_to_string(update_state_path()).ok()?;
     let first = text.lines().next()?.trim().to_owned();
@@ -1089,6 +1169,7 @@ fn pending_ipas(root: &Path, vm: &str) -> (Vec<(PathBuf, String)>, Vec<String>) 
     (pending, skipped)
 }
 
+#[allow(dead_code)]
 fn self_update(root: &Path) {
     let new_exe = root.join("Pocket-iOS.new.exe");
     let _ = fs::remove_file(&new_exe);
@@ -1302,6 +1383,18 @@ fn main() {
     quick_detect(&root, &mut cfg);
 
     let _ = fs::remove_file(update_state_path());
+
+    // Old files, or a new release, replace themselves before the window opens.
+    if !had_args {
+        if let Some(reason) = auto_update_reason(&root) {
+            log_line(&root, &format!("auto update for {reason}"));
+            if spawn_auto_update(&root) {
+                return;
+            }
+            log_line(&root, "auto update did not start");
+        }
+    }
+
     thread::spawn(run_update_check);
 
     if !had_args {
@@ -1373,11 +1466,11 @@ fn main() {
                     run_update_check();
                 }
                 "UPDATE" => {
-                    if latest_tag_cached().is_some() {
-                        self_update(&root);
-                        return;
+                    // The button now installs the launcher and the runtime together.
+                    if !spawn_auto_update(&root) {
+                        open_url(RELEASES_PAGE);
                     }
-                    open_url(RELEASES_PAGE);
+                    return;
                 }
                 _ => return,
             }

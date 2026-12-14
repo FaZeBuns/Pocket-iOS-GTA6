@@ -173,9 +173,9 @@ The phone OS also carries a small native arcade. It is part of the runtime, not 
 
 ## Updates
 
-- The launcher checks GitHub on every start. A newer tag shows **UPDATE POCKET-iOS NOW**.
-- That button replaces only `Pocket-iOS.exe` (under 1 MB). It is fast and safe.
-- **Runtime Files** fetches the full bundle (`Pocket-iOS.exe.zip`, about 261 MB) and unpacks it over this folder.
+- The launcher checks GitHub on every start.
+- If a newer release is out, or your phone files are older, it downloads the newest `Pocket-iOS.exe.zip` (about 261 MB) by itself, copies it over this folder, and starts again. You do not click anything.
+- Your game folder, phone folder (`Disk.img`), saves and `IPA` files stay.
 - Nothing downloads game files, Apple firmware, `Disk.img`, or `.ipa` files.
 - Release notes for every version are on the [Releases page](https://github.com/FaZeBuns/Pocket-iOS-GTA6/releases).
 
@@ -187,7 +187,7 @@ The phone OS also carries a small native arcade. It is part of the runtime, not 
 ```bash
 git clone https://github.com/atomsprout/vphone-windows.git
 cd vphone-windows
-git checkout v0.5.37                       # the version this release ships
+git checkout v0.5.40                       # the version this release ships
 git submodule update --init --recursive    # the submodules at that tag
 cd external/reims-vgpu
 git apply /path/to/Pocket-iOS-GTA6/patches/reims-vgpu-shm.patch
@@ -196,7 +196,7 @@ cd ../..
 rustup target add x86_64-pc-windows-gnullvm
 bash build/build.sh --no-pgo
 ```
-Copy `_work/out/qemu-release/qemu-system-aarch64.exe` into your `vphone-runtime/app/bin/` folder. `bin\larp.exe` needs the Visual C++ runtime; the launcher offers to install it on the first PLAY. The patch applies with `git apply --3way` to `v0.5.37`, and that build is what this release ships. A newer tag needs the same steps and a test. The full recipe, with both Windows workarounds, is in [docs/BUILD-VPHONE.md](docs/BUILD-VPHONE.md). Two host notes: `cargo` is not on the CLANG64 path by default, so add `~/.cargo/bin` and set `USERPROFILE` before the script runs. If meson stops with `error making symbolic link` (WinError 1314), turn on **Developer Mode**, or apply `patches/qemu-no-symlinks.patch` from this repo inside `external/qemu-vphone` first: the link tree is not needed for the exe.
+Copy `_work/out/qemu-release/qemu-system-aarch64.exe` into your `vphone-runtime/app/bin/` folder. `bin\larp.exe` needs the Visual C++ runtime; the launcher offers to install it on the first PLAY. This release ships the emulator built from the v0.5.37 source: v0.5.38 to v0.5.40 changed no emulator code. The app files are v0.5.40. The patch applies with `git apply --3way` to both. A newer tag needs the same steps and a test. The full recipe, with both Windows workarounds, is in [docs/BUILD-VPHONE.md](docs/BUILD-VPHONE.md). Two host notes: `cargo` is not on the CLANG64 path by default, so add `~/.cargo/bin` and set `USERPROFILE` before the script runs. If meson stops with `error making symbolic link` (WinError 1314), turn on **Developer Mode**, or apply `patches/qemu-no-symlinks.patch` from this repo inside `external/qemu-vphone` first: the link tree is not needed for the exe.
 
 ### 2. Build Pocket-iOS `larp.exe`
 Copy the Rust files from `src/` into your LarpCity workspace. Each file replaces the file of the same name, or adds a new one:

@@ -1,0 +1,284 @@
+diff --git a/app/vphone-make.ps1 b/app/vphone-make.ps1
+index 0859873..3e56fb0 100644
+--- a/app/vphone-make.ps1
++++ b/app/vphone-make.ps1
+@@ -105,6 +105,10 @@ exit "$result"
+     $info.FileName = (Get-Command wsl.exe -ErrorAction Stop).Source
+     $info.Arguments = '-d ' + $Distro + $(if ($Root) { ' -u root ' } else { ' ' }) + '-- bash -lc "echo ' + $encoded + ' | base64 -d | bash"'
+     $info.UseShellExecute = $false; $info.CreateNoWindow = $true
++    # Start WSL in a folder that every WSL distribution can see. If the maker runs from a game
++    # folder or another drive, wsl.exe tries to translate that folder and prints
++    # "Failed to translate" for it before the step starts.
++    $info.WorkingDirectory = $env:SystemRoot
+     $info.RedirectStandardOutput = $true; $info.RedirectStandardError = $true; $info.RedirectStandardInput = $true
+     $info.StandardOutputEncoding = [Text.Encoding]::UTF8; $info.StandardErrorEncoding = [Text.Encoding]::UTF8
+     $child = New-Object Diagnostics.Process; $child.StartInfo = $info
+@@ -117,7 +121,16 @@ exit "$result"
+         if ($errors) { Add-Content -LiteralPath $Log -Value $errors -Encoding UTF8 }
+         if ($child.ExitCode -ne 0) {
+             if (Test-Path -LiteralPath ($Log + '.cancel')) { throw 'Cancelled. Run again to resume.' }
+-            $reason = ($errors + $output).Trim()
++            # A live step writes its output to the log, not to this process, so the failing
++            # command's own message is at the end of the log. wsl.exe also prints "Failed to
++            # translate" for folders it cannot see; those lines are warnings, not the reason.
++            $reason = (($errors + $output).Trim() -split "`r?`n" |
++                Where-Object { $_.Trim() -and $_ -notmatch 'Failed to translate' }) -join ' '
++            try {
++                $tail = @(Get-Content -LiteralPath $Log -Tail 5 -ErrorAction Stop |
++                    Where-Object { $_.Trim() -and $_ -notmatch 'Failed to translate' })
++                if ($tail.Count) { $reason = (($tail -join ' ') + ' ' + $reason).Trim() }
++            } catch {}
+             if (-not $reason) { $reason = 'See the preceding log output.' }
+             throw "WSL step failed (exit $($child.ExitCode)): $reason"
+         }
+@@ -195,7 +208,10 @@ try {
+     if ($Destination -notmatch '^[A-Za-z]:\\.+') { throw 'Choose a local Windows folder below a drive root (for example C:\vphone\phone).' }
+     # The launcher cannot start a phone from such a folder (Start-Process reads [ and ] in the path of a log file as a wildcard); better to hear it now than after hours.
+     if ($Destination.IndexOfAny([char[]]'[]') -ge 0) { throw "Choose a folder whose path has no [ ]: the phone could not be started from $Destination." }
+-    if (-not (Get-Command wsl.exe -ErrorAction SilentlyContinue)) { throw 'WSL2 is missing. Run wsl --install --no-distribution in an administrator PowerShell and restart.' }
++    if (-not (Get-Command wsl.exe -ErrorAction SilentlyContinue)) {
++        Write-ProgressLine 'NEEDS-WSL-UPDATE'
++        throw 'WSL2 is missing. Run wsl --install --no-distribution in an administrator PowerShell and restart.'
++    }
+     Write-ProgressLine 'STEP 1/6 Check prerequisites'
+     # What this PC is, in the log and so in every report. It stops nothing: the rules below do.
+     try { foreach ($line in (Get-PcCheck (Get-PcFacts $Destination))) { Write-ProgressLine "PROGRESS PC: $($line.Text)" } } catch {}
+@@ -236,17 +252,51 @@ try {
+     }
+     foreach ($root in $needs.Keys) {
+         $drive = New-Object IO.DriveInfo($root)
+-        if ($drive.AvailableFreeSpace -lt $needs[$root]) { throw ("Drive {0} needs {1} GiB free for the phone and build environment." -f $root, ($needs[$root] / 1GB)) }
++        if ($drive.AvailableFreeSpace -lt $needs[$root]) {
++            throw ("Drive {0} has only {1:N0} GiB free. The phone and its build environment need {2:N0} GiB on one drive. Pick a folder on a drive with more free space, or free space on {0}, then start again." -f $root, ($drive.AvailableFreeSpace / 1GB), ($needs[$root] / 1GB))
++        }
+     }
+     if ($ownDistro) {
+         if (-not $exists) {
++            # Windows 10 ships an old wsl.exe. It has no --name or --location, and the
++            # maker needs both. The new WSL comes from the Microsoft Store.
++            $wslNew = $false
++            try { $null = & wsl.exe --version 2>$null; $wslNew = ($LASTEXITCODE -eq 0) } catch {}
++            if (-not $wslNew) {
++                # Do the Windows steps for the user: permission prompts, then a restart.
++                Write-ProgressLine 'PROGRESS Windows needs the new WSL. Windows asks for permission now.'
++                $featureOk = $false
++                foreach ($fix in @('wsl --install --no-distribution', 'wsl --install --no-distribution --web-download')) {
++                    Write-ProgressLine "PROGRESS Running: $fix"
++                    $code = -1
++                    try {
++                        # exit $LASTEXITCODE makes the elevated PowerShell return WSL's own code.
++                        $p = Start-Process powershell.exe -Verb RunAs -Wait -PassThru -ArgumentList @('-NoProfile', '-Command', "$fix; exit `$LASTEXITCODE")
++                        $code = $p.ExitCode
++                    } catch {}
++                    if ($fix -notlike '*--web-download' -and $code -eq 0) { $featureOk = $true }
++                    $wslNew = $false
++                    try { $null = & wsl.exe --version 2>$null; $wslNew = ($LASTEXITCODE -eq 0) } catch {}
++                    if ($wslNew) { break }
++                    Write-ProgressLine "PROGRESS $fix ended with $code"
++                }
++                if (-not $wslNew) {
++                    if ($featureOk) {
++                        Write-ProgressLine 'NEEDS-RESTART'
++                        throw ('Windows needs a restart before the phone maker can continue. Restart Windows, then press Start again.')
++                    }
++                    Write-ProgressLine 'NEEDS-WSL-UPDATE'
++                    throw ('Windows could not turn on the new WSL by itself. Open PowerShell as administrator, run: wsl --install --no-distribution --web-download, restart Windows, then press Start again.')
++                }
++            }
+             Write-ProgressLine 'PROGRESS Installing the isolated Ubuntu build environment.'
+             # Native invocation passes --location as one argument even when the path has spaces.
+             # --version 2: on a PC whose WSL default is version 1 the environment would otherwise be WSL 1.
+             try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch {}   # wsl.exe writes UTF-8 here
+             $said = New-Object Collections.Generic.List[string]; $code = 1
+             try {
+-                & wsl.exe --install Ubuntu-26.04 --name vphone-make --location $WslFolder --version 2 --no-launch | ForEach-Object {
++                # 2>&1: wsl.exe reports a refused WSL2 (virtualization off) on stderr; keep it.
++                & wsl.exe --install Ubuntu-26.04 --name vphone-make --location $WslFolder --version 2 --no-launch 2>&1 | ForEach-Object {
+                     $line = ($_ -replace "`0", '').Trim()
+                     if ($line -and $line -notmatch '%') { $said.Add($line) }
+                 }
+@@ -258,6 +308,13 @@ try {
+             $names = @()
+             try { $names = @(& wsl.exe -l -q 2>$null | ForEach-Object { ($_ -replace "`0", '').Trim() }) } catch {}
+             if ($names -notcontains $Distro) {
++                if (@($said | Where-Object { $_ -match '(?i)virtualization is not enabled|HCS_E_HYPERV_NOT_INSTALLED' }).Count) {
++                    Write-ProgressLine 'NEEDS-VIRTUALIZATION'
++                    throw ('This PC cannot start WSL2 because hardware virtualization is off or blocked. WSL2 needs it. ' +
++                        'On a real PC, turn on Intel VT-x or AMD-V in the firmware settings. In a virtual machine, turn on nested virtualization on the host, or use a real PC. ' +
++                        'Then start the maker again.')
++                }
++                Write-ProgressLine 'NEEDS-RESTART'
+                 throw ("WSL did not create the Ubuntu environment vphone-make (wsl.exe ended with $code). " +
+                     'If WSL was installed or updated just now, restart Windows and run this again. Otherwise run these in an administrator PowerShell, restart, and run this again: ' +
+                     'wsl --install --no-distribution, then wsl --update. WSL 2 and WSL 3 both work.' +
+@@ -293,6 +350,41 @@ for tool in git bash sudo df awk cp base64 setsid flock wslpath; do command -v "
+ echo 'Selected WSL2 distro is ready.'
+ '@ } catch { throw "No usable WSL2 distro ($Distro). $($_.Exception.Message)" }
+     Write-ProgressLine "PROGRESS $probe"
++    # WSL gets half of Windows memory, and the phone needs 10 GB or more. Fix it here:
++    # write .wslconfig, restart WSL, and the next step sees the new size.
++    if ($ownDistro) {
++        $memGb = 0
++        try {
++            # Read /proc/meminfo directly: sh -c quoting does not survive wsl.exe.
++            $said = & wsl.exe -d $Distro -- cat /proc/meminfo 2>$null
++            $line = @($said | Where-Object { $_ -match '^MemTotal:\s+(\d+)' }) | Select-Object -First 1
++            if ($line -match '^MemTotal:\s+(\d+)') { $memGb = [int]([int64]$Matches[1] / 1048576) }
++        } catch {}
++        if ($memGb -gt 0 -and $memGb -lt 10) {
++            Write-ProgressLine "PROGRESS WSL has $memGb GB. Windows will give it 12 GB; this restarts WSL, so other Linux apps stop for a moment."
++            $cfg = Join-Path $env:USERPROFILE '.wslconfig'
++            $text = ''
++            if (Test-Path -LiteralPath $cfg) { try { $text = Get-Content -LiteralPath $cfg -Raw } catch {} }
++            # Set memory=12GB under [wsl2] and keep every other line.
++            $out = New-Object System.Collections.Generic.List[string]
++            $inWsl2 = $false; $hasWsl2 = $false; $done = $false
++            foreach ($line in @($text -split "`r?`n")) {
++                if ($line -match '^\s*\[(.+?)\]\s*$') {
++                    if ($inWsl2 -and -not $done) { $out.Add('memory=12GB'); $done = $true }
++                    $inWsl2 = ($Matches[1].Trim() -eq 'wsl2')
++                    if ($inWsl2) { $hasWsl2 = $true }
++                    $out.Add($line); continue
++                }
++                if ($inWsl2 -and $line -match '^\s*memory\s*=') { if (-not $done) { $out.Add('memory=12GB'); $done = $true }; continue }
++                $out.Add($line)
++            }
++            if ($inWsl2 -and -not $done) { $out.Add('memory=12GB'); $done = $true }
++            if (-not $hasWsl2) { $out.Add('[wsl2]'); $out.Add('memory=12GB') }
++            Set-Content -LiteralPath $cfg -Value (($out -join "`r`n").TrimEnd() + "`r`n") -Encoding ASCII
++            & wsl.exe --shutdown | Out-Null
++            Start-Sleep -Seconds 4
++        }
++    }
+     $script:linuxLog = Invoke-Linux ('wslpath -u ' + (Quote-Bash $Log))
+     $script:linuxCancel = $script:linuxLog + '.cancel'
+     $linuxDestination = Invoke-Linux ('wslpath -u ' + (Quote-Bash $Destination))
+@@ -316,7 +408,8 @@ echo 'Selected WSL2 distro is ready.'
+ if ! grep -qxs cfw "$HOME/vphone-setup-work/devices/$VMNAME/.create-state" 2>/dev/null; then
+     mem=$(awk '/^MemTotal:/ {printf "%d", $2 / 1048576 + 0.5}' /proc/meminfo)
+     if [ "$mem" -lt 10 ]; then
+-        echo "WSL has $mem GB of memory; making a phone needs 10 GB or more, because the phone being made uses 8 GB. In the file .wslconfig in your Windows user folder, put memory=12GB under a line [wsl2] (Windows needs 16 GB or more), run wsl --shutdown, and run this again."
++        echo NEEDS-WSL-MEMORY
++        echo "WSL has $mem GB of memory; the phone maker needs 10 GB or more, and Windows did not raise it. Restart Windows, then press Start again."
+         exit 1
+     fi
+     echo "PROGRESS WSL has $mem GB of memory."
+diff --git a/app/vphone.ps1 b/app/vphone.ps1
+index ecb78d2..703c16b 100644
+--- a/app/vphone.ps1
++++ b/app/vphone.ps1
+@@ -15,7 +15,7 @@ param(
+     [int]$Vsock = 4456, [switch]$Stop, [switch]$NoBar, [string[]]$Extra = @(),
+     # -Gui: started from a shortcut, so report through dialogs instead of a console.
+     # -ChooseVM: show the list of phones even when there is only one (installed copy only).
+-    [switch]$Gui, [switch]$ChooseVM, [switch]$AllCores, [string]$Export, [switch]$Safe
++    [switch]$Gui, [switch]$ChooseVM, [switch]$AllCores, [switch]$MakePhone, [string]$Export, [switch]$Safe
+ )
+ $ErrorActionPreference = 'Stop'
+ . (Join-Path $PSScriptRoot 'vphone-transfer-ui.ps1')
+@@ -215,6 +215,8 @@ function Show-Phones {
+ # Preset (optional): Device, a model's Id to select; Start, to begin at once when the check of the
+ # PC names no problem.
+ function Show-MakePhone($Owner, $Preset = $null) {
++    # -MakePhone opens this window first, before Show-FirstStart has loaded the assemblies.
++    Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+     $f = New-Object Windows.Forms.Form
+     $f.Text = 'Make a phone folder'; $f.StartPosition = 'CenterParent'
+     $f.ClientSize = New-Object Drawing.Size(660, 570); $f.AutoScaleMode = 'Dpi'
+@@ -381,6 +383,48 @@ function Show-MakePhone($Owner, $Preset = $null) {
+             $progress.Text = "Stopped. See the log below and $($job.log). Start again to resume."
+             $bar.Visible = $false
+             if ($job.view -ne 'log') { $job.view = 'log'; $showLog.Text = 'Show steps'; $tail.Text = ($lines -join "`r`n"); $tail.SelectionStart = $tail.TextLength; $tail.ScrollToCaret() }
++            # The maker writes these markers, so the window never guesses from other text.
++            if (@($lines | Where-Object { $_ -match '^NEEDS-WSL-UPDATE' }).Count) {
++                [void][Windows.Forms.MessageBox]::Show(
++                    'Windows could not set up WSL by itself. Do these steps:' + [Environment]::NewLine + [Environment]::NewLine +
++                    '1. Open PowerShell as administrator.' + [Environment]::NewLine +
++                    '2. Run: wsl --install --no-distribution --web-download' + [Environment]::NewLine +
++                    '3. Restart Windows.' + [Environment]::NewLine +
++                    '4. Open the maker again and press Start.' + [Environment]::NewLine + [Environment]::NewLine +
++                    'The maker continues where it stopped.',
++                    'Pocket-iOS - update WSL',
++                    [Windows.Forms.MessageBoxButtons]::OK,
++                    [Windows.Forms.MessageBoxIcon]::Information)
++            } elseif (@($lines | Where-Object { $_ -match '^NEEDS-WSL-MEMORY' }).Count) {
++                [void][Windows.Forms.MessageBox]::Show(
++                    'The maker tried to raise WSL memory and could not.' + [Environment]::NewLine + [Environment]::NewLine +
++                    '1. Restart Windows.' + [Environment]::NewLine +
++                    '2. Press Start again.' + [Environment]::NewLine + [Environment]::NewLine +
++                    'If it still stops, open this file in Notepad:' + [Environment]::NewLine +
++                    '%USERPROFILE%\.wslconfig' + [Environment]::NewLine +
++                    'Add memory=12GB under [wsl2], save the file, then restart Windows.' + [Environment]::NewLine + [Environment]::NewLine +
++                    'The maker continues where it stopped.',
++                    'Pocket-iOS - more memory for WSL',
++                    [Windows.Forms.MessageBoxButtons]::OK,
++                    [Windows.Forms.MessageBoxIcon]::Information)
++            } elseif (@($lines | Where-Object { $_ -match '^NEEDS-VIRTUALIZATION' }).Count) {
++                [void][Windows.Forms.MessageBox]::Show(
++                    'This PC cannot start WSL2, so it cannot make a phone.' + [Environment]::NewLine + [Environment]::NewLine +
++                    'WSL2 needs hardware virtualization. It is off or blocked on this PC.' + [Environment]::NewLine + [Environment]::NewLine +
++                    'On a real PC: turn on Intel VT-x or AMD-V in the firmware settings.' + [Environment]::NewLine +
++                    'In a virtual machine: turn on nested virtualization on the host, or use a real PC.',
++                    'Pocket-iOS - virtualization is off',
++                    [Windows.Forms.MessageBoxButtons]::OK,
++                    [Windows.Forms.MessageBoxIcon]::Warning)
++            } elseif (@($lines | Where-Object { $_ -match '^NEEDS-RESTART' }).Count) {
++                $answer = [Windows.Forms.MessageBox]::Show(
++                    'Windows must restart before the phone maker can continue.' + [Environment]::NewLine + [Environment]::NewLine +
++                    'Restart now? After the restart, open the maker again and press Start. It continues where it stopped.',
++                    'Pocket-iOS - restart needed',
++                    [Windows.Forms.MessageBoxButtons]::YesNo,
++                    [Windows.Forms.MessageBoxIcon]::Information)
++                if ($answer -eq 'Yes') { Start-Process shutdown.exe -ArgumentList '/r', '/t', '5' }
++            }
+             $report = [IO.Path]::ChangeExtension($job.log, '.report.txt')
+             if (Test-Path -LiteralPath $report) {
+                 $progress.Text = "Stopped. Start again to resume. To report it, attach $report to a new issue at github.com/atomsprout/vphone-windows/issues."
+@@ -496,7 +540,8 @@ if (Test-Path -LiteralPath $packagedQemu -PathType Leaf) {
+         if (-not $Gui) {
+             if (-not $VM) { throw 'A VM folder is required. Run: vphone.cmd -VM "C:\path\to\your VM folder" (containing Disk.img, nvram.bin, ecid, config.plist and the Apple boot ROMs).' }
+         } elseif (-not $usable.Count -and -not $ChooseVM) {
+-            $VM = Show-FirstStart
++            # From the Pocket-iOS launcher, go straight to the maker: no extra screen.
++            $VM = if ($MakePhone) { Show-MakePhone $null } else { Show-FirstStart }
+             if (-not $VM) { exit 1 }
+         } elseif ($ChooseVM -or $usable.Count -gt 1) {
+             if (-not $ChooseVM -and (Get-Process qemu-system-aarch64 -ErrorAction SilentlyContinue)) {
+diff --git a/docs/guide/troubleshooting.md b/docs/guide/troubleshooting.md
+index 4831e51..66eec32 100644
+--- a/docs/guide/troubleshooting.md
++++ b/docs/guide/troubleshooting.md
+@@ -10,6 +10,7 @@ title: Troubleshooting
+ | "Stopped in recovery mode: this phone cannot start iOS" | The phone's disk has no iOS that can start. See [recovery mode](#recovery-mode). |
+ | "The emulator stopped because of an error", or the window closes at once | See [the section below](#the-emulator-stopped-because-of-an-error). |
+ | "WSL did not create the Ubuntu environment vphone-make", or the maker's log says `WSL_E_DISTRO_NOT_FOUND` | Windows is usually waiting for a restart, or WSL is not completely installed. See [WSL did not create the environment](#wsl-did-not-create-the-environment). |
++| The maker says `WSL step failed (exit 6)` and the text contains "Failed to translate" | The translate lines are warnings about folders WSL cannot see. The real error is at the end of the log. See [a step stops with "Failed to translate"](#a-step-stops-with-failed-to-translate). |
+ | "already running" | An earlier phone is still running. Use Phone > Shut down, or `vphone.cmd -Stop`. |
+ | The maker's status says "This step has written nothing for N minutes" | The log has had no new line for 45 minutes or more. Some steps are quiet for a long time (the restore writes nothing for about ten minutes at a time), so the maker does not stop them. If it stays like this for much longer, click **Cancel**, run `wsl --shutdown` in PowerShell and click **Start** again; the maker goes on from where it stopped. The maker also saved `make.report.txt` next to its log (the status line says where). It lists the running emulator and install processes with their CPU time; attach it to an [issue](https://github.com/atomsprout/vphone-windows/issues). A step that never ends while the guest uses most of its processors was reported in issue 28; the cause is not known. |
+ | The window stays black for more than a few minutes | Look at `qemu.err.log` and `serial.log` in the phone folder; **Help > Save logs for a report...** puts them in one ZIP for a report. A graphics card or driver without `VK_EXT_external_memory_host` is the usual cause. |
+@@ -71,6 +72,25 @@ wsl --update
+ Since 0.5.5 the maker's log also contains what `wsl.exe` said. The version of the WSL program is not the
+ problem: the test PC has WSL 3.0.5, and distributions there are still listed as version 2 by `wsl -l -v`.
+ 
++## A step stops with "Failed to translate"
++
++`wsl.exe` prints `wsl: Failed to translate 'G:\...'` when the Windows working folder or an entry in
++`PATH` is on a drive that WSL cannot mount (a `subst` or network drive, or a drive that was not ready
++when WSL started). These lines are warnings. They do not stop the step by themselves.
++
++The real reason is the exit code and the last line of the log. Exit 6 usually comes from `curl`:
++`curl: (6) Could not resolve host` means the download server's name did not resolve. A firmware
++download that drops to 0 is the same kind of network problem.
++
++1. Open `%LOCALAPPDATA%\vphone-windows\make.log` (or `make.report.txt` beside it) and read the last
++   lines. The maker also puts them in its `FAILED` message.
++2. Run `wsl --shutdown` in PowerShell, then click **Start** again. The maker resumes; a part of the
++   firmware that is already downloaded is not downloaded again.
++3. If `curl: (6)` comes back, set another DNS server (for example `1.1.1.1` and `8.8.8.8`) or use a
++   VPN, then run again.
++4. Keep the Pocket-iOS folder on a local drive such as `C:`. A folder on a game drive, a `subst`
++   drive or a network drive can make `wsl.exe` print these warnings.
++
+ ## Recovery mode
+ 
+ The window stays black and the status bar says **Stopped in recovery mode: this phone cannot start

@@ -2,7 +2,8 @@
 
 Pocket-iOS needs its own `qemu-system-aarch64.exe`. The vphone release file is a
 plain emulator, and the game shows `MISSING VPHONE FILES` with it. This page is
-the exact recipe used for the 1.1.09 build (v0.5.37), made on Windows 11 with
+the exact recipe used for the 1.1.10 build (emulator source v0.5.37, app files
+v0.5.40), made on Windows 11 with
 MSYS2. It is a `--no-pgo` build, so it is a little slower than the release file.
 
 ## What you need
@@ -16,7 +17,7 @@ MSYS2. It is a `--no-pgo` build, so it is a little slower than the release file.
 ## Steps
 
 ```bash
-git clone --depth 1 --branch v0.5.37 https://github.com/atomsprout/vphone-windows.git
+git clone --depth 1 --branch v0.5.40 https://github.com/atomsprout/vphone-windows.git
 cd vphone-windows
 git submodule update --init --depth 1
 
@@ -79,9 +80,11 @@ If those three pass, the emulator and the control service are good.
 
 ## Notes
 
-- The app folder in 1.1.09 is the v0.5.37 release set, with only this emulator
-  replaced. `vphone-runtime/app/POCKET-PATCH.txt` says so inside the bundle.
-- At v0.5.37 the patch applies with `git apply --3way`; plain `git apply` stops
-  because the window's swapchain code moved in 0.5.36.
+- The app folder in 1.1.10 is the v0.5.40 release set, with only this emulator
+  replaced. The emulator comes from the v0.5.37 source because v0.5.38 to
+  v0.5.40 changed no emulator code. `vphone-runtime/app/POCKET-PATCH.txt` says
+  so inside the bundle.
+- At v0.5.37 and v0.5.40 the patch applies with `git apply --3way`; plain
+  `git apply` stops because the window's swapchain code moved in 0.5.36.
 - Keep the old emulator when you test a new build. To roll back, put the old
   `qemu-system-aarch64.exe` back and stop and start the phone.
