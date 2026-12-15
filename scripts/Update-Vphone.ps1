@@ -9,7 +9,7 @@
 # Pocket-iOS-GTA6\patches. The script lives on the PC that builds Pocket-iOS.
 param(
     [string]$Root = (Split-Path -Parent $PSScriptRoot),
-    [string]$Repo = 'C:\Users\abrow\Desktop\gta6phone\vphone-windows',
+    [string]$Repo = (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'vphone-windows'),
     [string]$Patch = '',
     [switch]$NoUpdate,
     [switch]$NoLaunch

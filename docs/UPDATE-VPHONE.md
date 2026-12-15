@@ -44,9 +44,9 @@ Follow [BUILD-VPHONE.md](BUILD-VPHONE.md). The short form, on this PC:
 
 ```bash
 MSYSTEM=CLANG64 /c/msys64/usr/bin/bash.exe -lc \
-  'export USERPROFILE=C:/Users/abrow; export RUSTUP_HOME=C:/Users/abrow/.rustup; \
-   export PATH=/c/Users/abrow/.cargo/bin:$PATH; \
-   cd /c/Users/abrow/Desktop/gta6phone/vphone-windows && bash build/build.sh --no-pgo'
+  'export USERPROFILE=C:/Users/yourname; export RUSTUP_HOME=C:/Users/yourname/.rustup; \
+   export PATH=/c/Users/yourname/.cargo/bin:$PATH; \
+   cd /c/Users/yourname/Desktop/vphone-windows && bash build/build.sh --no-pgo'
 ```
 
 Check first whether the emulator changed:

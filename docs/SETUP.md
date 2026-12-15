@@ -45,15 +45,37 @@ Pocket-iOS does **not** include GTA VI, Apple firmware, iOS disk images or `.ipa
 ## 4. Make the virtual iPhone (one time)
 
 1. Click **step 2** in the launcher, then press the **SET UP** button on that row.
-2. Choose **Yes**. The vphone window opens. Follow it:
+2. Choose **Yes**. A dialog asks for the drive and folder:
+   - Pick a drive with **150 GB free**. The dialog shows the free space of every drive and starts on the drive with the most free space, for example `F:\vphone-ios27`.
+   - The vphone maker opens with that folder already filled in. You can still change it there.
+3. The vphone window opens. Follow it:
    - The phone needs WSL2 and **150 GB free on one drive**. It takes a few hours.
-   - If a drive is full, press **Browse...** and pick a folder on a drive with more free space.
    - Let it download the iOS firmware from Apple (about 13.5 GB).
    - Create the VM.
    - Wait until the VM finishes. Close the window.
-3. Back in the launcher, click **step 2** and pick the folder that contains `Disk.img`.
+4. Back in the launcher, click **step 2** and pick the folder that contains `Disk.img`.
    - The launcher also finds a folder named `vphone-ios27` next to the exe by itself.
-4. Step 2 now shows **READY**, and the status pill counts one less step.
+5. Step 2 now shows **READY**, and the status pill counts one less step.
+
+### Move the phone to another drive
+
+The phone is a folder that holds `Disk.img`. It can be large (60 GB or more).
+
+1. Press **MOVE** on step 2.
+2. Choose **Yes**. The launcher stops the phone first if it is running.
+3. Pick the new drive and folder. The dialog checks that the folder is empty and that the drive has enough free space (the phone size plus 1 GB).
+4. Press **Move here**. A progress bar shows the copy. When `Disk.img` is checked as complete, the launcher deletes the old folder and remembers the new one.
+5. Press **PLAY** as usual. If you cancel the move, the phone stays where it was.
+
+### Pick the game build
+
+Use the **GAME BUILD** list on the launcher window:
+
+- **LARP City** starts `bin\larp.exe` (default).
+- **LARP City Neo** starts `bin\larp-neo.exe`.
+- **VODKA (Voca)** starts `bin\vodka.exe`.
+
+The launcher keeps the build you pick for the next start.
 
 ---
 

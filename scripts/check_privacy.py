@@ -33,7 +33,7 @@ BANNED_EXT = {
 }
 
 PATTERNS = [
-    ("windows user path", re.compile(r"[A-Za-z]:\\\\?Users\\\\?[A-Za-z0-9._-]+", re.I)),
+    ("windows user path", re.compile(r"(?:[A-Za-z]:[/\\]{1,2}Users[/\\]{1,2}|/c/Users/)[A-Za-z0-9._-]+", re.I)),
     ("email address", re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")),
     ("github token", re.compile(r"\bgh[pousr]_[A-Za-z0-9]{20,}")),
     ("openai/other secret key", re.compile(r"\bsk-[A-Za-z0-9]{20,}")),
@@ -44,7 +44,7 @@ PATTERNS = [
 ]
 
 ALLOWED_EMAILS = {"fazebunss@gmail.com", "noreply@codebuff.com", "noreply@github.com"}
-ALLOWED_PATH_NAMES = {"Public", "Default", "All Users", "user", "you", "someone", "me", "name", "sample"}
+ALLOWED_PATH_NAMES = {"Public", "Default", "All Users", "user", "you", "yourname", "someone", "me", "name", "sample"}
 
 
 def tracked_files():
@@ -87,7 +87,7 @@ def main():
                     if label == "email address" and text.lower() in ALLOWED_EMAILS:
                         continue
                     if label == "windows user path":
-                        name = text.replace("\\\\", "\\").split("\\")[-1]
+                        name = re.split(r"[/\\]", text)[-1]
                         if name in ALLOWED_PATH_NAMES:
                             continue
                     findings.append(f"[{label}]  {rel}:{number}  {text}")

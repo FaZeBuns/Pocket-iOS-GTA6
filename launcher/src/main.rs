@@ -14,7 +14,7 @@ use std::thread;
 use std::time::Duration;
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-const VERSION: &str = "1.1.10";
+const VERSION: &str = "1.1.11";
 // The vphone app files this launcher ships. A folder with another version updates itself.
 const RUNTIME_VERSION: &str = "0.5.40";
 const RELEASES_PAGE: &str = "https://github.com/FaZeBuns/Pocket-iOS-GTA6/releases/latest";
@@ -60,7 +60,7 @@ fn load_config(path: &Path) -> HashMap<String, String> {
 
 fn save_config(path: &Path, map: &HashMap<String, String>) {
     let mut out = String::new();
-    for key in ["GAME_DIR", "LARP_DIR", "VPHONE_APP", "VPHONE_VM", "PHONE_SAVE"] {
+    for key in ["GAME_DIR", "LARP_DIR", "VPHONE_APP", "VPHONE_VM", "PHONE_SAVE", "BUILD"] {
         if let Some(v) = map.get(key) {
             out.push_str(&format!("{key}={v}\n"));
         }
@@ -339,15 +339,27 @@ fn story_data_dir(root: &Path) -> PathBuf {
 fn quick_detect(root: &Path, cfg: &mut HashMap<String, String>) {
     let parent = root.parent().map(|p| p.to_path_buf()).unwrap_or_else(|| root.to_path_buf());
 
-    if !cfg.get("LARP_DIR").is_some_and(|d| Path::new(d).join("larp.exe").is_file()) {
-        if let Some(d) = auto_find(
-            &[
-                root.join("bin"),
-                root.join("larp-phone-arcade").join("bin"),
-                parent.join("larp-phone-arcade").join("bin"),
-            ],
-            "larp.exe",
-        ) {
+    let has_build = |d: &Path| {
+        ["larp.exe", "larp-neo.exe", "vodka.exe"]
+            .iter()
+            .any(|n| d.join(n).is_file())
+    };
+    if !cfg.get("LARP_DIR").is_some_and(|d| has_build(Path::new(d))) {
+        let mut found = None;
+        for name in ["larp.exe", "larp-neo.exe", "vodka.exe"] {
+            if let Some(d) = auto_find(
+                &[
+                    root.join("bin"),
+                    root.join("larp-phone-arcade").join("bin"),
+                    parent.join("larp-phone-arcade").join("bin"),
+                ],
+                name,
+            ) {
+                found = Some(d);
+                break;
+            }
+        }
+        if let Some(d) = found {
             cfg.insert("LARP_DIR".into(), d);
         }
     }
@@ -989,6 +1001,7 @@ fn create_vm(cfg: &HashMap<String, String>) {
             }
             let ok = Command::new("powershell")
                 .args(&args)
+                .env("POCKET_IOS_VM_NEW", cfg.get("VM_NEW").map(String::as_str).unwrap_or(""))
                 .status()
                 .is_ok_and(|status| status.success());
             if ok {
@@ -1320,7 +1333,8 @@ fn show_launcher_gui(
         .replace("__BANNER__", &esc(&banner.to_string_lossy()))
         .replace("__EXE__", &esc(&exe.to_string_lossy()))
         .replace("__IPA_COUNT__", &ipa_count.to_string())
-        .replace("__DROPPED__", &dropped.to_string());
+        .replace("__DROPPED__", &dropped.to_string())
+        .replace("__BUILD__", cfg.get("BUILD").map(String::as_str).unwrap_or("larp"));
 
     // The window script is longer than a Windows command line allows (~32k), so
     // write it to a temp file and run it with -File. The BOM makes PowerShell 5.1
@@ -1403,9 +1417,15 @@ fn main() {
             cfg.insert("VPHONE_VM".into(), p.to_string_lossy().into_owned());
         } else if p.join("vphone.ps1").is_file() {
             cfg.insert("VPHONE_APP".into(), p.to_string_lossy().into_owned());
-        } else if p.join("larp.exe").is_file() {
+        } else if ["larp.exe", "larp-neo.exe", "vodka.exe"]
+            .iter()
+            .any(|n| p.join(n).is_file())
+        {
             cfg.insert("LARP_DIR".into(), p.to_string_lossy().into_owned());
-        } else if p.join("bin").join("larp.exe").is_file() {
+        } else if ["larp.exe", "larp-neo.exe", "vodka.exe"]
+            .iter()
+            .any(|n| p.join("bin").join(n).is_file())
+        {
             cfg.insert("LARP_DIR".into(), p.join("bin").to_string_lossy().into_owned());
         }
     }
@@ -1446,6 +1466,11 @@ fn main() {
                 "PLAY" => break,
                 "CREATE_VM" => {
                     create_vm(&cfg);
+                    if let Some(dest) = cfg.remove("VM_NEW") {
+                        if is_vm_dir(Path::new(&dest)) {
+                            cfg.insert("VPHONE_VM".into(), dest);
+                        }
+                    }
                     quick_detect(&root, &mut cfg);
                     save_config(&cfg_path, &cfg);
                 }
@@ -1531,8 +1556,12 @@ fn main() {
         if !cfg.get("GAME_DIR").is_some_and(|d| Path::new(&d).join("game_scarlett_master.exe").is_file()) {
             missing.push("- GTA VI game folder (game_scarlett_master.exe)");
         }
-        if !cfg.get("LARP_DIR").is_some_and(|d| Path::new(&d).join("larp.exe").is_file()) {
-            missing.push("- GTA VI runtime (bin\\larp.exe)");
+        if !cfg.get("LARP_DIR").is_some_and(|d| {
+            ["larp.exe", "larp-neo.exe", "vodka.exe"]
+                .iter()
+                .any(|n| Path::new(&d).join(n).is_file())
+        }) {
+            missing.push("- GTA VI runtime (bin\\larp.exe, bin\\larp-neo.exe or bin\\vodka.exe)");
         }
         if !cfg.get("VPHONE_APP").is_some_and(|d| Path::new(&d).join("vphone.ps1").is_file()) {
             missing.push("- iOS runtime (vphone-runtime)");
@@ -1612,10 +1641,23 @@ fn main() {
         log_line(&root, &format!("play: phone notifications -> {}", notify_out.display()));
     }
 
-    // Launch GTA VI on Larp (auto-retry the intermittent frame-0 assertion).
-    let larp_exe = Path::new(&larp_dir).join("larp.exe");
+    // Launch GTA VI on the build the user picked (auto-retry the intermittent frame-0 assertion).
+    let build = cfg.get("BUILD").map(String::as_str).unwrap_or("larp");
+    let exe_name = match build {
+        "neo" => "larp-neo.exe",
+        "vodka" => "vodka.exe",
+        _ => "larp.exe",
+    };
+    let larp_exe = Path::new(&larp_dir).join(exe_name);
+    let shader_replace = if build == "neo" && Path::new(&larp_dir).join("larp-neo-shader-replace").is_dir() {
+        Path::new(&larp_dir).join("larp-neo-shader-replace")
+    } else if build == "vodka" && Path::new(&larp_dir).join("vodka-shader-replace").is_dir() {
+        Path::new(&larp_dir).join("vodka-shader-replace")
+    } else {
+        Path::new(&larp_dir).join("shader-replace")
+    };
     let game_exe = Path::new(&game_dir).join("game_scarlett_master.exe");
-    log_line(&root, &format!("play: {} run {}", larp_exe.display(), game_exe.display()));
+    log_line(&root, &format!("play: {build} {} run {}", larp_exe.display(), game_exe.display()));
     let started = std::time::Instant::now();
     for attempt in 1..=3 {
         let status = Command::new(&larp_exe)
@@ -1629,7 +1671,7 @@ fn main() {
                 "-skipToIIS",
             ])
             .env("LARP_GAME_DIR", &game_dir)
-            .env("LARP_SHADER_REPLACE", Path::new(&larp_dir).join("shader-replace"))
+            .env("LARP_SHADER_REPLACE", &shader_replace)
             .env("LARP_DLSS_PATH", Path::new(&larp_dir).join("dlss"))
             .env("LARP_FSR_PATH", Path::new(&larp_dir).join("fsr"))
             .env("LARP_FRAME_RATE", "60")

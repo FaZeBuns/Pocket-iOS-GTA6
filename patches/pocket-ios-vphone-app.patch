@@ -164,7 +164,7 @@ index 0859873..3e56fb0 100644
      fi
      echo "PROGRESS WSL has $mem GB of memory."
 diff --git a/app/vphone.ps1 b/app/vphone.ps1
-index ecb78d2..703c16b 100644
+index ecb78d2..05fd44e 100644
 --- a/app/vphone.ps1
 +++ b/app/vphone.ps1
 @@ -15,7 +15,7 @@ param(
@@ -185,7 +185,17 @@ index ecb78d2..703c16b 100644
      $f = New-Object Windows.Forms.Form
      $f.Text = 'Make a phone folder'; $f.StartPosition = 'CenterParent'
      $f.ClientSize = New-Object Drawing.Size(660, 570); $f.AutoScaleMode = 'Dpi'
-@@ -381,6 +383,48 @@ function Show-MakePhone($Owner, $Preset = $null) {
+@@ -229,6 +231,9 @@ function Show-MakePhone($Owner, $Preset = $null) {
+     $destination.SetBounds(12, 116, 530, 28); $destination.AccessibleName = 'Phone folder'
+     $browse = New-Object Windows.Forms.Button; $browse.Text = 'Browse...'; $browse.SetBounds(550, 114, 98, 30)
+     $picked = @{ path = $false }
++    # Pocket-iOS: the launcher may pass the drive and folder the user chose for the new VM.
++    $fromLauncher = [Environment]::GetEnvironmentVariable('POCKET_IOS_VM_NEW')
++    if ($fromLauncher -and $fromLauncher -match '^[A-Za-z]:\\') { $destination.Text = $fromLauncher; $picked.path = $true }
+     $browse.Add_Click({
+         $picker = New-Object Windows.Forms.FolderBrowserDialog
+         try { if ($picker.ShowDialog($f) -eq 'OK') { $destination.Text = $picker.SelectedPath; $picked.path = $true } }
+@@ -381,6 +386,48 @@ function Show-MakePhone($Owner, $Preset = $null) {
              $progress.Text = "Stopped. See the log below and $($job.log). Start again to resume."
              $bar.Visible = $false
              if ($job.view -ne 'log') { $job.view = 'log'; $showLog.Text = 'Show steps'; $tail.Text = ($lines -join "`r`n"); $tail.SelectionStart = $tail.TextLength; $tail.ScrollToCaret() }
@@ -234,7 +244,7 @@ index ecb78d2..703c16b 100644
              $report = [IO.Path]::ChangeExtension($job.log, '.report.txt')
              if (Test-Path -LiteralPath $report) {
                  $progress.Text = "Stopped. Start again to resume. To report it, attach $report to a new issue at github.com/atomsprout/vphone-windows/issues."
-@@ -496,7 +540,8 @@ if (Test-Path -LiteralPath $packagedQemu -PathType Leaf) {
+@@ -496,7 +543,8 @@ if (Test-Path -LiteralPath $packagedQemu -PathType Leaf) {
          if (-not $Gui) {
              if (-not $VM) { throw 'A VM folder is required. Run: vphone.cmd -VM "C:\path\to\your VM folder" (containing Disk.img, nvram.bin, ecid, config.plist and the Apple boot ROMs).' }
          } elseif (-not $usable.Count -and -not $ChooseVM) {

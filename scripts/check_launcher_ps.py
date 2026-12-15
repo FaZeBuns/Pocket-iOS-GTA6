@@ -32,6 +32,7 @@ SAMPLES = {
     "__QUEUE_COUNT__": "0",
     "__VPHONE_APP__": r"C:\Pocket-iOS\vphone-runtime\app",
     "__PY__": "python",
+    "__BUILD__": "larp",
 }
 
 

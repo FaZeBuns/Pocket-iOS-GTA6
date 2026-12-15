@@ -62,7 +62,7 @@
 
 1. **Download** `Pocket-iOS.exe.zip` with the green button. Right-click it > **Extract All** > `C:\` (Windows adds the `Pocket-iOS` folder). You get `C:\Pocket-iOS\Pocket-iOS.exe`. Keep the folders `bin\`, `vphone-runtime\`, `IPA\` and `scripts\` next to the exe.
 2. **Run `Pocket-iOS.exe`.** Pick the folder that contains **`game_scarlett_master.exe`**.
-3. **Make the virtual iPhone.** Click step 2 and press **SET UP**, then **Yes**. The vphone window downloads the iOS firmware from Apple and creates your VM. Point step 2 at the folder with `Disk.img`.
+3. **Make the virtual iPhone.** Click step 2 and press **SET UP**, then **Yes**. Pick the drive and folder for the VM (about 150 GB free on one drive), then the vphone window downloads the iOS firmware from Apple and creates your VM. Point step 2 at the folder with `Disk.img`.
 4. **Add apps.** Drag decrypted `.ipa` files onto the window, or press **+ IPA**. They install on the next launch.
 5. **Press `PLAY POCKET-iOS`.** In game, press **`Up Arrow`** to take out the phone, then open the **`POCKET-iOS`** icon.
 
@@ -89,12 +89,14 @@ One portrait window, four steps, no console.
 | Step | What it checks | How to fill it |
 |---|---|---|
 | **1 GTA VI game folder** | `game_scarlett_master.exe` | Click the step, or drop the folder on the window. Auto-detected on common drives. |
-| **2 Virtual iPhone (Disk.img)** | Your iOS 27 VM | Click the step, drop the folder, or press PLAY and say Yes to the VM maker |
+| **2 Virtual iPhone (Disk.img)** | Your iOS 27 VM | Click the step, drop the folder, or press PLAY and say Yes to the VM maker. **SET UP** asks for the drive and folder for a new VM |
 | **3 Apps (.ipa)** | Files in `IPA\` | **+ IPA** picks files, or drop `.ipa` files on the window. Click the step to install the waiting ones with a progress bar. |
 | **4 Python 3** | `python --version` | Opens python.org if it is missing |
 
 Below the steps: **Setup Guide**, **IPA Folder**, **Runtime**, **Updates**, **Releases**, an update card, and the blue **PLAY POCKET-iOS** button.
 
+- **GAME BUILD** picks the game build the launcher starts: **LARP City** (`bin\larp.exe`), **LARP City Neo** (`bin\larp-neo.exe`) or **VODKA** (`bin\vodka.exe`). Each build uses its own shader folder when one is next to it (`shader-replace`, `larp-neo-shader-replace`, `vodka-shader-replace`).
+- To move an installed phone to another drive, press **MOVE** on step 2. The launcher copies the phone folder with a progress bar, checks that `Disk.img` copied completely, deletes the old folder, and remembers the new one.
 - The status dot and the pill say how many steps are left.
 - The banner is an animated GIF, embedded in the exe.
 - If a newer **runtime** is out (not just the launcher), press **Runtime** after the update. A failed download never deletes a working install.

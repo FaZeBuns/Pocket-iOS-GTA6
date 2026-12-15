@@ -18,6 +18,10 @@ SKIP_TOP_FILES = {
     "pocket-ios.log",
     "pocket-ios.old.exe",
     "controls.ini",
+    "pocket-ios-auto-update.cmd",
+    "pocket-ios-update-pending.txt",
+    "pocket-ios.new.exe",
+    "audio-readme.txt",
 }
 SKIP_TOP_DIRS = {"cache", "data", "__pycache__"}
 
@@ -26,12 +30,14 @@ def keep(name, depth):
     low = name.lower()
     if depth == 0 and low in SKIP_TOP_FILES:
         return False
-    if low.endswith(".ipa") or low.endswith(".log"):
+    if low.endswith((".ipa", ".log", ".pyc", ".old.exe", ".orig.exe")):
         return False
-    if low.endswith(".old.exe"):
+    # Backups: name.bak, name.bak-audio, name.bak1 ...
+    if ".bak" in low:
         return False
-    # larp-1.1.07.exe and similar old builds next to the live one.
-    if low.startswith("larp-") and low.endswith(".exe"):
+    # Old numbered builds like larp-1.3.1.exe or larp-1.1.07.exe stay out.
+    # larp-neo.exe is a live build and stays in.
+    if low.startswith("larp-") and low.endswith(".exe") and not low.startswith("larp-neo"):
         return False
     return True
 
@@ -51,7 +57,10 @@ def main():
             rel = os.path.relpath(folder, root)
             rel = "" if rel == "." else rel
             depth = 0 if not rel else rel.count(os.sep) + 1
-            dirs[:] = sorted(d for d in dirs if d != "__pycache__")
+            dirs[:] = sorted(
+                d for d in dirs
+                if d.lower() != "__pycache__" and not d.lower().endswith(".bak")
+            )
             if depth == 0:
                 dirs[:] = [d for d in dirs if d not in SKIP_TOP_DIRS]
             for name in sorted(files):
