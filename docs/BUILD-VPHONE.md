@@ -2,7 +2,7 @@
 
 Pocket-iOS needs its own `qemu-system-aarch64.exe`. The vphone release file is a
 plain emulator, and the game shows `MISSING VPHONE FILES` with it. This page is
-the exact recipe used for the 1.1.10 and 1.1.11 builds (emulator source v0.5.37, app files
+the exact recipe used for the 1.1.10, 1.1.11 and 1.1.12 builds (emulator source v0.5.37, app files
 v0.5.40), made on Windows 11 with
 MSYS2. It is a `--no-pgo` build, so it is a little slower than the release file.
 
@@ -80,7 +80,7 @@ If those three pass, the emulator and the control service are good.
 
 ## Notes
 
-- The app folder in 1.1.10 and 1.1.11 is the v0.5.40 release set, with only this emulator
+- The app folder in 1.1.10, 1.1.11 and 1.1.12 is the v0.5.40 release set, with only this emulator
   replaced. The emulator comes from the v0.5.37 source because v0.5.38 to
   v0.5.40 changed no emulator code. `vphone-runtime/app/POCKET-PATCH.txt` says
   so inside the bundle.

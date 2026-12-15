@@ -14,7 +14,7 @@ use std::thread;
 use std::time::Duration;
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-const VERSION: &str = "1.1.11";
+const VERSION: &str = "1.1.12";
 // The vphone app files this launcher ships. A folder with another version updates itself.
 const RUNTIME_VERSION: &str = "0.5.40";
 const RELEASES_PAGE: &str = "https://github.com/FaZeBuns/Pocket-iOS-GTA6/releases/latest";
